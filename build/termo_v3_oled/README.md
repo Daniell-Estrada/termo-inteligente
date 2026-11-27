@@ -21,11 +21,11 @@ ESP32 DevKit con 5 sensores y 4 salidas. Esta versión reemplaza la LCD 16x2 por
 | DHT11 (exterior, lateral izquierdo) | DATA | GPIO 15 | VCC a 3,3 V |
 | HC-SR04 (arriba, 30°) | TRIG / ECHO | GPIO 16 / GPIO 34 | ECHO por divisor 1 kΩ (arriba) y 2 kΩ (abajo). VCC a 5 V |
 | Reed KY-021 (tapa) | S / − | GPIO 27 / GND | Usa la resistencia interna del ESP32 |
-| RC522 | SDA, SCK, MOSI, MISO, RST | 5, 18, 23, 19, 17 | Solo 3,3 V. IRQ sin conectar |
+| RC522 | SDA, SCK, MOSI, MISO, RST | 5, 13, 23, 19, 17 | Solo 3,3 V. IRQ sin conectar |
 | OLED SSD1306 | SDA / SCL | GPIO 21 / GPIO 22 | VCC a 3,3 V, dirección 0x3C |
 | Buzzer | + / − | GPIO 25 / GND | Si es pasivo, poner `BUZZER_ACTIVO = false` |
 | Ventilador | por transistor | GPIO 26 | Diodo 1N4007 en paralelo al ventilador, cátodo al + |
-| Servo SG90 | señal | GPIO 13 | Alimentación del adaptador de 5 a 6 V, GND común con el ESP32 |
+| Servo SG90 | señal | GPIO 18 | Alimentación del adaptador de 5 a 6 V, GND común con el ESP32 |
 
 El ECHO del HC-SR04 sale a 5 V y el ESP32 solo aguanta 3,3 V. Sin el divisor, el pin se puede dañar.
 

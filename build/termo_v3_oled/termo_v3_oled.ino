@@ -19,10 +19,10 @@
     DHT11 (ambiente, afuera) ... DATA → GPIO 15 (VCC a 3,3 V) – va en el lateral izquierdo EXTERIOR
     HC-SR04 (arriba, 30°) ...... TRIG → GPIO 16, ECHO → GPIO 34 POR DIVISOR (1 kΩ arriba, 2 kΩ abajo), VCC a 5 V
     Reed switch KY-021 (tapa) .. S → GPIO 27, (−) → GND  (se usa la resistencia interna)
-    RC522 (3,3 V, ¡no 5 V!) .... SDA/SS → GPIO 5, SCK → 18, MOSI → 23, MISO → 19, RST → 17, IRQ sin conectar
+    RC522 (3,3 V, ¡no 5 V!) .... SDA/SS → GPIO 5, SCK → 13, MOSI → 23, MISO → 19, RST → 17, IRQ sin conectar
     Ventilador ................. GPIO 26 → transistor (ver LEEME: 2N2222 con 1 kΩ en la base, o MOSFET
                                  de nivel lógico); diodo 1N4007 en paralelo al ventilador (cátodo al +)
-    Servo SG90 (cerradura) ..... señal → GPIO 13; alimentación desde el adaptador a 6 V
+    Servo SG90 (cerradura) ..... señal → GPIO 18; alimentación desde el adaptador a 6 V
     Buzzer ..................... GPIO 25 (+) y GND (−)
     OLED 0,96" SSD1306 I2C ..... SDA → 21, SCL → 22, VCC a 3,3 V (dirección 0x3C o 0x3D)
     (Sin LEDs: el estado y las alarmas se ven en la OLED y se oyen en el buzzer)
@@ -113,7 +113,8 @@ const int ESQUEMA_DATOS = 2;
 #define PIN_PUERTA      27
 #define PIN_RFID_SS     5
 #define PIN_RFID_RST    17
-#define PIN_SERVO       13
+#define PIN_SERVO       18
+#define PIN_RFID_SCK    13
 #define PIN_VENTILADOR  26
 #define PIN_BUZZER      25
 
@@ -531,7 +532,7 @@ void setup() {
   sensorInt.requestTemperatures();
   dht.begin();
 
-  SPI.begin(18, 19, 23, PIN_RFID_SS);   // SCK, MISO, MOSI, SS
+  SPI.begin(PIN_RFID_SCK, 19, 23, PIN_RFID_SS);   // SCK, MISO, MOSI, SS
   rfid.PCD_Init();
   byte version = rfid.PCD_ReadRegister(MFRC522::VersionReg);
   if (version == 0x00 || version == 0xFF)

@@ -59,7 +59,7 @@
 //  2. AJUSTES DEL MONTAJE (revisar en las pruebas)
 // =====================================================================
 const bool BUZZER_ACTIVO = true;          // true: suena solo con voltaje; false: pasivo (necesita tono)
-const bool PUERTA_ABIERTA_EN_ALTO = true; // con el imán cerca el KY-021 da LOW; si sale al revés, poner false
+const bool PUERTA_ABIERTA_EN_ALTO = false; // montaje actual: el imán queda frente al reed con la puerta ABIERTA (BAJO = abierta). Si se mueve el imán a la posición cerrada, poner true
 const bool SERVO_INVERTIDO = false;       // si la cerradura gira al lado contrario, poner true
 const bool USAR_COMPENSACION = true;      // con ambiente caliente el ventilador arranca antes
 

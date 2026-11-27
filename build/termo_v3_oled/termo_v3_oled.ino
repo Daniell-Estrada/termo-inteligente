@@ -95,8 +95,11 @@ const unsigned long T_TELEGRAM     = 2000;   // revisión de comandos de Telegra
 const unsigned long T_CONFIRMAR    = 3000;   // una alarma debe durar 3 s para avisar (evita spam)
 const unsigned long T_SILENCIO     = 300000; // /silenciar apaga el buzzer 5 min
 
-const int SERVO_BLOQUEADO    = 0;
-const int SERVO_DESBLOQUEADO = 90;
+// Servo de la cerradura, en microsegundos (500 us = 0°, 2500 us = 180°). Ajustar con la caja armada.
+const int SERVO_US_BLOQUEADO    = 500;    // 0°
+const int SERVO_US_DESBLOQUEADO = 2278;   // ≈160°, el límite que se probó con servo_esp32.ino
+const int SERVO_DURACION_MS     = 300;    // duración de cada recorrido (acelera y frena suave)
+const bool SERVO_SOLTAR = true;           // true: deja de mandar pulsos al llegar (evita zumbido y picos de corriente)
 
 // Versión del formato JSON que se publica en Firebase. Subirla si se cambia o quita un campo (la app móvil la lee).
 const int ESQUEMA_DATOS = 2;
@@ -217,18 +220,42 @@ void registrarEvento(String evento) {
   xQueueSend(colaEventos, &e, 0);
 }
 
-void moverServo(int angulo) {
-  cerradura.write(SERVO_INVERTIDO ? 180 - angulo : angulo);
+// Movimiento no bloqueante: moverServo() fija el destino y actualizarServo() (en el loop) lo recorre
+int servoDesde = SERVO_US_BLOQUEADO, servoHasta = SERVO_US_BLOQUEADO;
+unsigned long tServoInicio = 0;
+bool servoMoviendo = false;
+
+void moverServo(int us) {
+  if (SERVO_INVERTIDO) us = SERVO_US_BLOQUEADO + SERVO_US_DESBLOQUEADO - us;
+  if (us == servoHasta && !servoMoviendo) return;
+  if (!cerradura.attached()) cerradura.attach(PIN_SERVO, 500, 2500);
+  servoDesde = servoHasta;
+  servoHasta = us;
+  tServoInicio = millis();
+  servoMoviendo = true;
+}
+
+void actualizarServo() {
+  if (!servoMoviendo) return;
+  unsigned long t = millis() - tServoInicio;
+  if (t >= (unsigned long)SERVO_DURACION_MS) {
+    cerradura.writeMicroseconds(servoHasta);
+    servoMoviendo = false;
+    if (SERVO_SOLTAR) { delay(50); cerradura.detach(); }
+    return;
+  }
+  float k = (1 - cos(PI * t / SERVO_DURACION_MS)) / 2;
+  cerradura.writeMicroseconds(servoDesde + (servoHasta - servoDesde) * k);
 }
 
 void bloquear() {
   if (desbloqueada) registrarEvento("CERRADURA_BLOQUEADA");
-  moverServo(SERVO_BLOQUEADO);
+  moverServo(SERVO_US_BLOQUEADO);
   desbloqueada = false;
 }
 
 void desbloquear() {
-  moverServo(SERVO_DESBLOQUEADO);
+  moverServo(SERVO_US_DESBLOQUEADO);
   desbloqueada = true;
   tDesbloqueo = millis();
 }
@@ -516,8 +543,11 @@ void setup() {
   ESP32PWM::allocateTimer(2);
   ESP32PWM::allocateTimer(3);
   cerradura.setPeriodHertz(50);
-  cerradura.attach(PIN_SERVO, 500, 2400);
-  moverServo(SERVO_BLOQUEADO);
+  cerradura.attach(PIN_SERVO, 500, 2500);
+  cerradura.writeMicroseconds(SERVO_US_BLOQUEADO);   // arranca bloqueada
+  servoDesde = servoHasta = SERVO_US_BLOQUEADO;
+  delay(500);
+  if (SERVO_SOLTAR) cerradura.detach();
 
   if (BUZZER_ACTIVO) { pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, LOW); }
   else { buzzerPwm.attachPin(PIN_BUZZER, 2000, 10); buzzerPwm.writeScaled(0.0); }
@@ -707,5 +737,6 @@ void loop() {
     Serial.println(motivoAlarma);
   }
 
+  actualizarServo();
   delay(20);
 }

@@ -1,0 +1,134 @@
+/*
+  Pruebas unitarias de componentes del termo inteligente (sin Wi-Fi, sin Firebase).
+  Monitor serie a 115200. Cada prueba imprime una línea "RESULTADO,<componente>,OK|FALLA,<detalle>".
+
+  Comandos:
+    a  todas las pruebas automáticas (DS18B20, DHT11, OLED, reed, ventilador, servo)
+    t  DS18B20          h  DHT11          o  OLED
+    r  reed: muestra cada cambio durante 15 s (acerque y aleje el imán)
+    v  ventilador: 3 s encendido          s  servo: abre y cierra
+
+  Pines iguales a termo_v3_oled.ino.
+*/
+#include <Wire.h>
+#include <OneWire.h>
+#include <DallasTemperature.h>
+#include <DHT.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <ESP32Servo.h>
+
+#define PIN_TEMP_INT    4
+#define PIN_DHT         15
+#define PIN_PUERTA      27
+#define PIN_VENTILADOR  26
+#define PIN_SERVO       18
+
+const int SERVO_US_BLOQUEADO    = 500;
+const int SERVO_US_DESBLOQUEADO = 2278;
+
+OneWire ow(PIN_TEMP_INT);
+DallasTemperature ds(&ow);
+DHT dht(PIN_DHT, DHT11);
+Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+Servo servo;
+bool oledOk = false;
+
+void resultado(const char* comp, bool ok, String detalle) {
+  Serial.printf("RESULTADO,%s,%s,%s\n", comp, ok ? "OK" : "FALLA", detalle.c_str());
+}
+
+void pruebaDs18b20() {
+  int n = ds.getDeviceCount();
+  if (n == 0) { resultado("DS18B20", false, "no detectado en GPIO 4 (revise DATA y la resistencia de 4,7k)"); return; }
+  float suma = 0, mn = 999, mx = -999; int validas = 0;
+  for (int i = 0; i < 5; i++) {
+    ds.requestTemperatures();
+    float t = ds.getTempCByIndex(0);
+    if (t != DEVICE_DISCONNECTED_C && t != 85.0) { suma += t; mn = min(mn, t); mx = max(mx, t); validas++; }
+  }
+  if (validas < 5) { resultado("DS18B20", false, String(validas) + "/5 lecturas validas (85 C = sin resistencia de 4,7k)"); return; }
+  float prom = suma / 5;
+  bool ok = prom > -10 && prom < 60 && (mx - mn) < 0.5;
+  resultado("DS18B20", ok, String(prom, 2) + " C, variacion " + String(mx - mn, 2) + " C");
+}
+
+void pruebaDht11() {
+  float h = NAN, t = NAN;
+  for (int i = 0; i < 3 && (isnan(h) || isnan(t)); i++) { delay(2100); h = dht.readHumidity(); t = dht.readTemperature(); }
+  if (isnan(h) || isnan(t)) { resultado("DHT11", false, "sin lectura en GPIO 15 (revise DATA y VCC 3,3 V)"); return; }
+  bool ok = t > 0 && t < 50 && h >= 20 && h <= 95;   // rango de medida del DHT11
+  resultado("DHT11", ok, String(t, 1) + " C, " + String(h, 0) + " %HR");
+}
+
+void pruebaOled() {
+  if (!oledOk) { resultado("OLED", false, "no responde en 0x3C/0x3D (SDA 21, SCL 22, VCC 3,3 V)"); return; }
+  oled.clearDisplay(); oled.fillRect(0, 0, 128, 64, SSD1306_WHITE); oled.display(); delay(700);
+  oled.clearDisplay(); oled.drawRect(0, 0, 128, 64, SSD1306_WHITE);
+  oled.setTextColor(SSD1306_WHITE); oled.setTextSize(2); oled.setCursor(10, 14); oled.print("PRUEBA");
+  oled.setTextSize(1); oled.setCursor(10, 40); oled.print("OLED OK 128x64"); oled.display();
+  resultado("OLED", true, "responde en I2C; confirme a la vista: pantalla blanca y luego 'PRUEBA' con marco");
+}
+
+void pruebaReed(unsigned long ms) {
+  int ultimo = digitalRead(PIN_PUERTA), cambios = 0;
+  Serial.printf("Reed inicial: %s (GPIO 27 = %d). Acerque y aleje el iman...\n", ultimo ? "ALTO" : "BAJO", ultimo);
+  unsigned long t0 = millis();
+  while (millis() - t0 < ms) {
+    int v = digitalRead(PIN_PUERTA);
+    if (v != ultimo) { cambios++; Serial.printf("  cambio %d: %s\n", cambios, v ? "ALTO (sin iman)" : "BAJO (iman cerca)"); ultimo = v; delay(50); }
+  }
+  resultado("REED", cambios >= 2, String(cambios) + " cambios en " + String(ms / 1000) + " s" +
+            (cambios == 0 ? " (si nadie movio el iman, repita con 'r')" : ""));
+}
+
+void pruebaVentilador() {
+  digitalWrite(PIN_VENTILADOR, HIGH); Serial.println("Ventilador ENCENDIDO 3 s...");
+  delay(3000);
+  digitalWrite(PIN_VENTILADOR, LOW);  Serial.println("Ventilador APAGADO");
+  resultado("VENTILADOR", true, "GPIO 26 conmuto; confirme a la vista que giro 3 s y se detuvo");
+}
+
+void pruebaServo() {
+  servo.attach(PIN_SERVO, 500, 2500);
+  for (int us : {SERVO_US_BLOQUEADO, SERVO_US_DESBLOQUEADO, SERVO_US_BLOQUEADO}) {
+    int desde = servo.readMicroseconds();
+    for (int t = 0; t <= 300; t += 20) {
+      float k = (1 - cos(PI * t / 300.0)) / 2;
+      servo.writeMicroseconds(desde + (us - desde) * k); delay(20);
+    }
+    Serial.printf("  servo en %d us\n", us); delay(800);
+  }
+  servo.detach();
+  resultado("SERVO", true, "GPIO 18 envio cerrado-abierto-cerrado; confirme a la vista el recorrido");
+}
+
+void setup() {
+  Serial.begin(115200); delay(300);
+  pinMode(PIN_PUERTA, INPUT_PULLUP);
+  pinMode(PIN_VENTILADOR, OUTPUT); digitalWrite(PIN_VENTILADOR, LOW);
+  Wire.begin(21, 22);
+  for (byte a : {0x3C, 0x3D}) {
+    if (oledOk) break;
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0 && oled.begin(SSD1306_SWITCHCAPVCC, a)) oledOk = true;
+  }
+  ds.begin(); dht.begin();
+  Serial.println("LISTO. Comandos: a t h o r v s");
+}
+
+void loop() {
+  if (!Serial.available()) return;
+  char c = Serial.read();
+  switch (c) {
+    case 'a': Serial.println("== Pruebas automaticas ==");
+              pruebaDs18b20(); pruebaDht11(); pruebaOled(); pruebaReed(5000); pruebaVentilador(); pruebaServo();
+              Serial.println("== Fin =="); break;
+    case 't': pruebaDs18b20(); break;
+    case 'h': pruebaDht11(); break;
+    case 'o': pruebaOled(); break;
+    case 'r': pruebaReed(15000); break;
+    case 'v': pruebaVentilador(); break;
+    case 's': pruebaServo(); break;
+  }
+}

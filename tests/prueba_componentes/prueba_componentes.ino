@@ -7,6 +7,7 @@
     t  DS18B20          h  DHT11          o  OLED
     r  reed: muestra cada cambio durante 15 s (acerque y aleje el imán)
     b  buzzer: 1 s continuo (activo) y 1 s de tono (pasivo)
+    d  diagnóstico crudo del DHT11 (nivel del pin y flancos)
     v  ventilador: 3 s encendido          s  servo: abre y cierra
     p  puerta: el servo cierra (160°), abre (0°) y cierra; se verifica que el reed cambie
     c  cerrar la puerta (150°, queda sujeta)     x  abrir la puerta (0°, se suelta)
@@ -108,6 +109,20 @@ void pruebaServo() {
   resultado("SERVO", true, "GPIO 18 envio cerrado-abierto-cerrado; confirme a la vista el recorrido");
 }
 
+// Diagnóstico crudo del DHT11 en GPIO 15 (sin librería): nivel en reposo y flancos tras el pulso de inicio
+void diagDht() {
+  pinMode(PIN_DHT, INPUT_PULLUP); delay(100);
+  int reposo = digitalRead(PIN_DHT);
+  pinMode(PIN_DHT, OUTPUT); digitalWrite(PIN_DHT, LOW); delay(20);
+  pinMode(PIN_DHT, INPUT_PULLUP); delayMicroseconds(40);
+  int flancos = 0, ultimo = digitalRead(PIN_DHT); unsigned long t0 = micros();
+  while (micros() - t0 < 8000) { int v = digitalRead(PIN_DHT); if (v != ultimo) { flancos++; ultimo = v; } }
+  Serial.printf("DIAG DHT11: nivel en reposo=%d (1 = bien con pull-up), flancos tras pulso=%d (un DHT11 sano da ~80+)\n", reposo, flancos);
+  resultado("DHT11_RAW", flancos > 20, reposo == 1 && flancos > 20 ? "responde en el pin" :
+            (reposo == 0 ? "el pin esta en BAJO: DATA cortocircuitado a GND o VCC/GND invertidos" :
+             "no responde: revise VCC a 3V3, GND y DATA al GPIO 15, o sensor dañado"));
+}
+
 // Buzzer: 1 s de voltaje continuo (suena si es ACTIVO) y luego 1 s de tono (suena si es PASIVO)
 void pruebaBuzzer() {
   Serial.println("Buzzer fase 1: voltaje continuo 1 s (activo)...");
@@ -174,6 +189,7 @@ void loop() {
     case 's': pruebaServo(); break;
     case 'p': pruebaPuerta(); break;
     case 'b': pruebaBuzzer(); break;
+    case 'd': diagDht(); break;
     case 'c': servoA(SERVO_US_BLOQUEADO); Serial.println("Puerta CERRADA (150 grados, servo sujeto)"); break;
     case 'x': servoA(SERVO_US_DESBLOQUEADO); delay(300); servo.detach(); Serial.println("Puerta ABIERTA (0 grados, servo suelto)"); break;
   }

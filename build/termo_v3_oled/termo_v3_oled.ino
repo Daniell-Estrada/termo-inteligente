@@ -97,7 +97,7 @@ const unsigned long T_SILENCIO     = 300000; // /silenciar apaga el buzzer 5 min
 
 // Servo de la cerradura, en microsegundos (500 us = 0°, 2500 us = 180°). Ajustar con la caja armada.
 // Lógica del montaje: 0° = puerta ABIERTA (desbloqueada), 160° = puerta CERRADA (bloqueada)
-const int SERVO_US_BLOQUEADO    = 2167;   // ≈150°: cierra completa sin forzar contra el tope; el servo queda sujeto
+const int SERVO_US_BLOQUEADO    = 2056;   // ≈140°: cierra sin forzar contra el tope; el servo queda sujeto
 const int SERVO_US_DESBLOQUEADO = 500;    // 0°
 const int SERVO_DURACION_MS     = 300;    // duración de cada recorrido (acelera y frena suave)
 // Cerrada: el servo queda sujeto y corrige si alguien empuja la puerta (puede zumbar un poco).

@@ -94,6 +94,7 @@ const unsigned long T_FB_HISTORIAL = 30000;  // lectura al historial (protocolo 
 const unsigned long T_TELEGRAM     = 2000;   // revisión de comandos de Telegram
 const unsigned long T_CONFIRMAR    = 3000;   // una alarma debe durar 3 s para avisar (evita spam)
 const unsigned long T_SILENCIO     = 300000; // /silenciar apaga el buzzer 5 min
+const unsigned long T_PREENFRIADO  = 3600000; // al encender, TEMP ALTA no alarma hasta entrar al rango o pasar 60 min
 
 // Servo de la cerradura, en microsegundos (500 us = 0°, 2500 us = 180°). Ajustar con la caja armada.
 // Lógica del montaje: 0° = puerta ABIERTA (desbloqueada), 160° = puerta CERRADA (bloqueada)
@@ -160,6 +161,8 @@ bool ventiladorOn = false, ventiladorSalida = false;
 bool desbloqueada = false, puertaAbierta = false, aperturaAutorizada = false;
 bool alarma = false;
 String motivoAlarma = "OK";
+bool yaEnRango = false;      // la temperatura ya estuvo entre T_MIN y T_MAX desde el arranque
+bool preEnfriando = true;    // termo recién encendido y todavía caliente
 String ultimoUsuario = "-";
 String ultimoUid = "";
 int frecuenciaBuzzer = -1;
@@ -627,7 +630,10 @@ void loop() {
     String s = Serial.readStringUntil('\n');
     s.trim();
     s.toUpperCase();
-    if (s.length() > 0) procesarUID(s);
+    if (s == "SILENCIO") {
+      silenciadoHasta = millis() + T_SILENCIO;
+      Serial.println("Buzzer silenciado 5 min (las alarmas siguen en la pantalla).");
+    } else if (s.length() > 0) procesarUID(s);
   }
 
   // 2b) Orden /abrir recibida desde Telegram
@@ -671,8 +677,10 @@ void loop() {
   // 5) Alarmas
   alarma = false;
   motivoAlarma = "OK";
+  if (!errorSensor && tInt >= T_MIN && tInt <= T_MAX) yaEnRango = true;
+  preEnfriando = !yaEnRango && ahora < T_PREENFRIADO;
   if (errorSensor)       { alarma = true; motivoAlarma = "FALLA SENSOR"; }
-  else if (tInt > T_MAX) { alarma = true; motivoAlarma = "TEMP ALTA"; }
+  else if (tInt > T_MAX && !preEnfriando) { alarma = true; motivoAlarma = "TEMP ALTA"; }
   else if (tInt < T_MIN) { alarma = true; motivoAlarma = "TEMP BAJA"; }
   if (puertaAbierta && !aperturaAutorizada) {
     alarma = true; motivoAlarma = "PUERTA FORZADA";
@@ -719,6 +727,7 @@ void loop() {
       if (restante < 0) restante = 0;
       l4 = "Abra la tapa: " + String(restante) + " s";
     }
+    else if (preEnfriando && tInt > T_MAX) l4 = "Enfriando... (> " + String(T_MAX, 0) + " C)";
     else l4 = "Ocup " + String(ocupacion) + "%  " + (desbloqueada ? "ABIERTO" : "BLOQUEADO");
     oledPantalla(grande, l2, l3, l4);
   }

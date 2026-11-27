@@ -14,6 +14,7 @@ class LockStateMachine {
 
   void unlock(const char* user, uint32_t nowMs);
   void updateLid(bool lidOpen, uint32_t nowMs);
+  void assumeLid(bool lidOpen, uint32_t nowMs);
 
   bool locked() const { return !unlocked_; }
   bool lidOpen() const { return lidOpen_; }

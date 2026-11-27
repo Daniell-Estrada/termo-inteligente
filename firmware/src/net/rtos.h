@@ -1,0 +1,83 @@
+#pragma once
+
+#include <freertos/FreeRTOS.h>
+#include <freertos/queue.h>
+#include <freertos/semphr.h>
+
+#include <cstdarg>
+#include <cstddef>
+#include <cstdio>
+
+#include "thermo_controller.h"
+
+namespace net {
+
+template <typename T>
+class RtosQueue {
+ public:
+  explicit RtosQueue(size_t length) : handle_(xQueueCreate(length, sizeof(T))) {}
+  bool trySend(const T& item) { return xQueueSend(handle_, &item, 0) == pdTRUE; }
+  bool tryReceive(T& item) { return xQueueReceive(handle_, &item, 0) == pdTRUE; }
+
+ private:
+  QueueHandle_t handle_;
+};
+
+struct LogLine {
+  char text[120];
+};
+
+class LogQueue {
+ public:
+  explicit LogQueue(size_t length) : queue_(length) {}
+
+  void printf(const char* format, ...) __attribute__((format(printf, 2, 3))) {
+    LogLine line;
+    va_list arguments;
+    va_start(arguments, format);
+    std::vsnprintf(line.text, sizeof(line.text), format, arguments);
+    va_end(arguments);
+    queue_.trySend(line);
+  }
+
+  bool tryReceive(LogLine& line) { return queue_.tryReceive(line); }
+
+ private:
+  RtosQueue<LogLine> queue_;
+};
+
+class SharedState {
+ public:
+  SharedState() : mutex_(xSemaphoreCreateMutex()) {}
+
+  void store(const thermo::ThermoState& state) {
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    state_ = state;
+    xSemaphoreGive(mutex_);
+  }
+
+  thermo::ThermoState load() {
+    xSemaphoreTake(mutex_, portMAX_DELAY);
+    const thermo::ThermoState copy = state_;
+    xSemaphoreGive(mutex_);
+    return copy;
+  }
+
+ private:
+  SemaphoreHandle_t mutex_;
+  thermo::ThermoState state_{};
+};
+
+using EventQueue = RtosQueue<thermo::Event>;
+using CommandQueue = RtosQueue<thermo::Command>;
+
+class QueueEventSink : public thermo::EventSink {
+ public:
+  explicit QueueEventSink(EventQueue& queue) : queue_(queue) {}
+  void publish(const thermo::Event& event) override { queue_.trySend(event); }
+
+ private:
+  EventQueue& queue_;
+};
+
+}

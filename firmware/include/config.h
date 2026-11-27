@@ -1,0 +1,69 @@
+#pragma once
+
+#include <cstdint>
+
+#include "settings.h"
+
+namespace config {
+
+namespace pin {
+constexpr uint8_t INSIDE_PROBE = 4;
+constexpr uint8_t AMBIENT_SENSOR = 15;
+constexpr uint8_t ULTRASONIC_TRIG = 32;
+constexpr uint8_t ULTRASONIC_ECHO = 34;
+constexpr uint8_t LID_SWITCH = 27;
+constexpr uint8_t RFID_SS = 5;
+constexpr uint8_t RFID_RST = 17;
+constexpr uint8_t RFID_SCK = 13;
+constexpr uint8_t RFID_MISO = 19;
+constexpr uint8_t RFID_MOSI = 23;
+constexpr uint8_t SERVO = 18;
+constexpr uint8_t FAN = 26;
+constexpr uint8_t BUZZER = 25;
+constexpr uint8_t I2C_SDA = 21;
+constexpr uint8_t I2C_SCL = 22;
+}
+
+constexpr uint32_t SERIAL_BAUD = 115200;
+
+constexpr bool BUZZER_IS_ACTIVE = true;
+constexpr bool LID_OPEN_WHEN_HIGH = true;
+
+constexpr uint16_t SERVO_MIN_US = 500;
+constexpr uint16_t SERVO_MAX_US = 2500;
+constexpr uint16_t SERVO_LOCKED_US = 2144;
+constexpr uint16_t SERVO_UNLOCKED_US = 500;
+constexpr uint32_t SERVO_TRAVEL_MS = 300;
+constexpr uint32_t SERVO_RELEASE_DELAY_MS = 50;
+constexpr bool SERVO_RELEASE_WHEN_UNLOCKED = true;
+
+constexpr float EMPTY_BOX_DISTANCE_CM = 10.4f;
+constexpr float FULL_BOX_DISTANCE_CM = 4.0f;
+constexpr uint32_t ULTRASONIC_TIMEOUT_US = 30000;
+
+constexpr uint32_t INSIDE_READ_PERIOD_MS = 1000;
+constexpr uint32_t AMBIENT_READ_PERIOD_MS = 2000;
+constexpr uint32_t DISTANCE_READ_PERIOD_MS = 1000;
+constexpr uint32_t CSV_LOG_PERIOD_MS = 2000;
+constexpr uint32_t DISPLAY_REFRESH_PERIOD_MS = 500;
+constexpr uint32_t DISPLAY_MESSAGE_MS = 2000;
+constexpr uint32_t SHARED_STATE_PERIOD_MS = 500;
+constexpr uint32_t CONTROL_LOOP_DELAY_MS = 20;
+
+constexpr uint32_t FIREBASE_CURRENT_PERIOD_MS = 5000;
+constexpr uint32_t FIREBASE_HISTORY_PERIOD_MS = 30000;
+constexpr uint32_t TELEGRAM_POLL_PERIOD_MS = 2000;
+constexpr uint32_t APP_COMMAND_POLL_PERIOD_MS = 2000;
+constexpr uint32_t WIFI_RETRY_PERIOD_MS = 10000;
+constexpr uint16_t HTTP_TIMEOUT_MS = 5000;
+constexpr uint32_t NETWORK_TASK_STACK_BYTES = 16384;
+constexpr uint32_t NETWORK_TASK_IDLE_MS = 50;
+
+inline thermo::ThermoSettings thermoSettings() {
+  thermo::ThermoSettings settings{};
+  settings.occupancy.emptyDistanceCm = EMPTY_BOX_DISTANCE_CM;
+  settings.occupancy.fullDistanceCm = FULL_BOX_DISTANCE_CM;
+  return settings;
+}
+
+}

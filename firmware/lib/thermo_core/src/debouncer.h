@@ -17,6 +17,11 @@ class Debouncer {
     return stable_;
   }
 
+  void reset(bool value, uint32_t nowMs) {
+    candidate_ = stable_ = value;
+    changedAtMs_ = nowMs;
+  }
+
   bool value() const { return stable_; }
 
  private:

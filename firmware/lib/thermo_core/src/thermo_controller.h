@@ -38,7 +38,7 @@ class ThermoController {
  public:
   ThermoController(const ThermoSettings& settings, const CardAuthorizer& authorizer, EventSink& events);
 
-  void start();
+  void start(bool lidOpenRaw, uint32_t nowMs);
   void onInsideTemperature(std::optional<float> insideC);
   void onAmbient(std::optional<float> temperatureC, std::optional<float> humidityPct);
   void onDistance(std::optional<float> distanceCm);

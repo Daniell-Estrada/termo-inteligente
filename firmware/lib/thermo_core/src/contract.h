@@ -8,6 +8,13 @@ namespace thermo {
 
 constexpr int SCHEMA_VERSION = 3;
 
+namespace paths {
+constexpr char CURRENT[] = "/thermo/current";
+constexpr char HISTORY[] = "/thermo/history";
+constexpr char EVENTS[] = "/thermo/events";
+constexpr char COMMANDS[] = "/thermo/commands";
+}
+
 enum class AlarmReason : uint8_t {
   Ok,
   SensorFault,

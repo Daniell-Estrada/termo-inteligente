@@ -21,9 +21,21 @@ void tearDown() {}
 void test_start_publishes_system_started() {
   RecordingSink sink;
   ThermoController controller(settings, authorizer, sink);
-  controller.start();
+  controller.start(false, 0);
   TEST_ASSERT_EQUAL(1, sink.count(EventType::SystemStarted));
   TEST_ASSERT_TRUE(controller.state().locked);
+}
+
+void test_lid_open_at_boot_is_not_forced() {
+  RecordingSink sink;
+  ThermoController controller(settings, authorizer, sink);
+  controller.start(true, 0);
+  controller.update(true, 100);
+  controller.update(false, 200);
+  controller.update(false, 300);
+  TEST_ASSERT_EQUAL(0, sink.count(EventType::DoorForced));
+  TEST_ASSERT_EQUAL(AlarmReason::Ok, controller.state().alarmReason);
+  TEST_ASSERT_EQUAL(1, sink.count(EventType::DoorClosed));
 }
 
 void test_fan_runs_while_warm_and_stops_with_open_lid() {
@@ -128,6 +140,7 @@ void test_capacity_high_event() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_start_publishes_system_started);
+  RUN_TEST(test_lid_open_at_boot_is_not_forced);
   RUN_TEST(test_fan_runs_while_warm_and_stops_with_open_lid);
   RUN_TEST(test_authorized_card_unlocks_and_lid_closing_relocks);
   RUN_TEST(test_unknown_card_is_denied_with_low_tone);

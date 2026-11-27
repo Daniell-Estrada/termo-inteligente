@@ -1,0 +1,113 @@
+#include "network_service.h"
+
+#include <WiFi.h>
+
+#include "json_serializer.h"
+#include "ui/telegram_messages.h"
+
+namespace net {
+
+namespace {
+constexpr size_t COMMAND_BATCH = 4;
+}
+
+NetworkService::NetworkService(const WifiCredentials& wifi, const NetworkTiming& timing, SharedState& state,
+                               EventQueue& events, CommandQueue& commands, LogQueue& log, FirebaseClient& firebase,
+                               TelegramChannel& telegram, AppCommandChannel& appCommands)
+    : wifi_(wifi),
+      timing_(timing),
+      state_(state),
+      events_(events),
+      commands_(commands),
+      log_(log),
+      firebase_(firebase),
+      telegram_(telegram),
+      appCommands_(appCommands) {}
+
+void NetworkService::start(uint32_t stackBytes, uint8_t core) {
+  if (wifi_.ssid == nullptr || *wifi_.ssid == '\0') {
+    log_.printf("network disabled: WIFI_SSID is empty in secrets.h");
+    return;
+  }
+  xTaskCreatePinnedToCore(&NetworkService::taskEntry, "network", stackBytes, this, 1, nullptr, core);
+}
+
+void NetworkService::taskEntry(void* self) { static_cast<NetworkService*>(self)->run(); }
+
+void NetworkService::run() {
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(wifi_.ssid, wifi_.password);
+  firebase_.begin();
+  telegram_.begin();
+  if (!telegram_.enabled()) log_.printf("telegram disabled: TELEGRAM_BOT_TOKEN is empty");
+  if (!firebase_.configured()) log_.printf("firebase disabled: FIREBASE_URL is empty");
+  for (;;) {
+    const uint32_t now = millis();
+    if (ensureWifi(now)) {
+      telegram_.announceOnlineOnce();
+      forwardEvents();
+      publishReadings(now);
+      pollSource(telegram_, lastTelegramPollMs_, timing_.telegramPollPeriodMs, now);
+      pollSource(appCommands_, lastAppPollMs_, timing_.appCommandPollPeriodMs, now);
+    }
+    vTaskDelay(pdMS_TO_TICKS(timing_.idleMs));
+  }
+}
+
+bool NetworkService::ensureWifi(uint32_t nowMs) {
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!wasConnected_) log_.printf("wifi connected, ip %s", WiFi.localIP().toString().c_str());
+    wasConnected_ = true;
+    return true;
+  }
+  if (wasConnected_) log_.printf("wifi lost, retrying");
+  wasConnected_ = false;
+  if (nowMs - lastWifiAttemptMs_ > timing_.wifiRetryPeriodMs) {
+    lastWifiAttemptMs_ = nowMs;
+    WiFi.disconnect();
+    WiFi.begin(wifi_.ssid, wifi_.password);
+  }
+  return false;
+}
+
+void NetworkService::forwardEvents() {
+  thermo::Event event;
+  while (events_.tryReceive(event)) {
+    if (firebase_.configured()) {
+      char json[thermo::EVENT_JSON_SIZE];
+      thermo::serializeEvent(event, json, sizeof(json));
+      firebase_.post(thermo::paths::EVENTS, json);
+    }
+    char message[ui::TELEGRAM_MESSAGE_SIZE];
+    if (telegram_.enabled() && ui::telegramNotification(event, state_.load(), message, sizeof(message))) {
+      telegram_.notify(message);
+    }
+  }
+}
+
+void NetworkService::publishReadings(uint32_t nowMs) {
+  if (!firebase_.configured()) return;
+  char json[thermo::READING_JSON_SIZE];
+  if (nowMs - lastCurrentMs_ > timing_.currentPeriodMs) {
+    lastCurrentMs_ = nowMs;
+    thermo::serializeReading(state_.load(), historySequence_, json, sizeof(json));
+    firebase_.put(thermo::paths::CURRENT, json);
+  }
+  if (nowMs - lastHistoryMs_ > timing_.historyPeriodMs) {
+    lastHistoryMs_ = nowMs;
+    thermo::serializeReading(state_.load(), ++historySequence_, json, sizeof(json));
+    firebase_.post(thermo::paths::HISTORY, json);
+  }
+}
+
+void NetworkService::pollSource(CommandSource& source, uint32_t& lastPollMs, uint32_t periodMs, uint32_t nowMs) {
+  if (!source.enabled() || nowMs - lastPollMs <= periodMs) return;
+  lastPollMs = nowMs;
+  thermo::Command batch[COMMAND_BATCH];
+  const size_t count = source.poll(batch, COMMAND_BATCH);
+  for (size_t i = 0; i < count; ++i) {
+    if (!commands_.trySend(batch[i])) log_.printf("command queue full, dropped %s", thermo::commandTypeCode(batch[i].type));
+  }
+}
+
+}

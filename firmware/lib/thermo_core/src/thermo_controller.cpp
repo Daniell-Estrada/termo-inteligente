@@ -17,9 +17,11 @@ ThermoController::ThermoController(const ThermoSettings& settings, const CardAut
       occupancy_(settings.occupancy),
       lid_(settings.access.lidDebounceMs) {}
 
-void ThermoController::start() {
+void ThermoController::start(bool lidOpenRaw, uint32_t nowMs) {
+  lid_.reset(lidOpenRaw, nowMs);
+  lock_.assumeLid(lidOpenRaw, nowMs);
   events_.publish(makeEvent(EventType::SystemStarted));
-  refreshState(0);
+  refreshState(nowMs);
 }
 
 void ThermoController::onInsideTemperature(std::optional<float> insideC) {

@@ -33,6 +33,12 @@ void LockStateMachine::updateLid(bool lidOpen, uint32_t nowMs) {
   if (unlocked_ && !lidOpen_ && nowMs - unlockedAtMs_ > settings_.unlockWindowMs) lock();
 }
 
+void LockStateMachine::assumeLid(bool lidOpen, uint32_t nowMs) {
+  lidOpen_ = lidOpen;
+  authorizedOpening_ = true;
+  lidOpenedAtMs_ = nowMs;
+}
+
 uint32_t LockStateMachine::unlockRemainingMs(uint32_t nowMs) const {
   if (!unlocked_ || lidOpen_) return 0;
   const uint32_t elapsed = nowMs - unlockedAtMs_;

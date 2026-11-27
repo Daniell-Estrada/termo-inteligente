@@ -6,6 +6,7 @@
     a  todas las pruebas automáticas (DS18B20, DHT11, OLED, reed, ventilador, servo)
     t  DS18B20          h  DHT11          o  OLED
     r  reed: muestra cada cambio durante 15 s (acerque y aleje el imán)
+    b  buzzer: 1 s continuo (activo) y 1 s de tono (pasivo)
     v  ventilador: 3 s encendido          s  servo: abre y cierra
     p  puerta: el servo cierra (160°), abre (0°) y cierra; se verifica que el reed cambie
     c  cerrar la puerta (160°, queda sujeta)     x  abrir la puerta (0°, se suelta)
@@ -25,6 +26,7 @@
 #define PIN_PUERTA      27
 #define PIN_VENTILADOR  26
 #define PIN_SERVO       18
+#define PIN_BUZZER      25
 
 // Lógica del montaje: 0° (500 us) = puerta ABIERTA, 160° (2278 us) = puerta CERRADA y bloqueada
 const int SERVO_US_BLOQUEADO    = 2278;
@@ -106,6 +108,18 @@ void pruebaServo() {
   resultado("SERVO", true, "GPIO 18 envio cerrado-abierto-cerrado; confirme a la vista el recorrido");
 }
 
+// Buzzer: 1 s de voltaje continuo (suena si es ACTIVO) y luego 1 s de tono (suena si es PASIVO)
+void pruebaBuzzer() {
+  Serial.println("Buzzer fase 1: voltaje continuo 1 s (activo)...");
+  pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, HIGH); delay(1000); digitalWrite(PIN_BUZZER, LOW);
+  delay(700);
+  Serial.println("Buzzer fase 2: tono 2 kHz 1 s (pasivo)...");
+  tone(PIN_BUZZER, 2000); delay(1000); noTone(PIN_BUZZER);
+  digitalWrite(PIN_BUZZER, LOW);
+  resultado("BUZZER", true, "GPIO 25 conmuto. Fase 1 suena = ACTIVO (BUZZER_ACTIVO=true); solo fase 2 = PASIVO (false)");
+}
+
 // Mueve el servo con la curva suave y lo deja sujeto (no hace detach)
 void servoA(int us) {
   if (!servo.attached()) { servo.attach(PIN_SERVO, 500, 2500); servo.writeMicroseconds(SERVO_US_BLOQUEADO); delay(300); }
@@ -142,7 +156,7 @@ void setup() {
     if (Wire.endTransmission() == 0 && oled.begin(SSD1306_SWITCHCAPVCC, a)) oledOk = true;
   }
   ds.begin(); dht.begin();
-  Serial.println("LISTO. Comandos: a t h o r v s p");
+  Serial.println("LISTO. Comandos: a t h o r v s p b c x");
 }
 
 void loop() {
@@ -159,6 +173,7 @@ void loop() {
     case 'v': pruebaVentilador(); break;
     case 's': pruebaServo(); break;
     case 'p': pruebaPuerta(); break;
+    case 'b': pruebaBuzzer(); break;
     case 'c': servoA(SERVO_US_BLOQUEADO); Serial.println("Puerta CERRADA (160 grados, servo sujeto)"); break;
     case 'x': servoA(SERVO_US_DESBLOQUEADO); delay(300); servo.detach(); Serial.println("Puerta ABIERTA (0 grados, servo suelto)"); break;
   }

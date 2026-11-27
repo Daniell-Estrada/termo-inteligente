@@ -1,5 +1,5 @@
 /*
-  Termo inteligente para medicamentos (2 °C a 8 °C) – VERSIÓN 3 (OLED, 2 ultrasónicos, sin LEDs)
+  Termo inteligente para medicamentos (2 °C a 8 °C) – VERSIÓN 3 (OLED, sin LEDs)
   ESP32 DevKit V1 · Proyecto final Automatización y Control + Fundamentos de IoT
 
   Control físico + Firebase Realtime Database (base de datos y página web) + bot de Telegram.
@@ -17,8 +17,7 @@
   CONEXIONES
     DS18B20 (sonda interna) .... DATA → GPIO 4  (+ resistencia 4,7 kΩ entre DATA y 3,3 V)
     DHT11 (ambiente, afuera) ... DATA → GPIO 15 (VCC a 3,3 V) – va en el lateral izquierdo EXTERIOR
-    HC-SR04 #1 (vertical, 30°) . TRIG → GPIO 16, ECHO → GPIO 34 POR DIVISOR (1 kΩ arriba, 2 kΩ abajo), VCC a 5 V
-    HC-SR04 #2 (horizontal) .... TRIG → GPIO 32, ECHO → GPIO 33 POR OTRO DIVISOR (1 kΩ / 2 kΩ),     VCC a 5 V
+    HC-SR04 (arriba, 30°) ...... TRIG → GPIO 16, ECHO → GPIO 34 POR DIVISOR (1 kΩ arriba, 2 kΩ abajo), VCC a 5 V
     Reed switch KY-021 (tapa) .. S → GPIO 27, (−) → GND  (se usa la resistencia interna)
     RC522 (3,3 V, ¡no 5 V!) .... SDA/SS → GPIO 5, SCK → 18, MOSI → 23, MISO → 19, RST → 17, IRQ sin conectar
     Ventilador ................. GPIO 26 → transistor (ver LEEME: 2N2222 con 1 kΩ en la base, o MOSFET
@@ -64,13 +63,9 @@ const bool PUERTA_ABIERTA_EN_ALTO = true; // con el imán cerca el KY-021 da LOW
 const bool SERVO_INVERTIDO = false;       // si la cerradura gira al lado contrario, poner true
 const bool USAR_COMPENSACION = true;      // con ambiente caliente el ventilador arranca antes
 
-// Capacidad con DOS HC-SR04. MEDIR la caja real con la caja vacía (columna dist1/dist2 del CSV).
-// #1: arriba, inclinado 30°, mira hacia abajo/hacia la puerta (altura libre).
-const float DIST_VACIA = 25.0;   // cm que lee el #1 con la caja vacía
-const float DIST_LLENA = 5.0;    // cm que lee el #1 cuando la carga llega al tope
-// #2: horizontal, mira de pared a pared (detecta carga a la altura donde está montado).
-const float DIST2_VACIA = 18.0;  // cm que lee el #2 con la caja vacía (hasta la pared de enfrente)
-const float DIST2_LLENA = 3.0;   // cm cuando la carga queda pegada al sensor
+// Capacidad con el HC-SR04 de arriba (inclinado 30°). MEDIR la caja real vacía (columna dist_cm del CSV).
+const float DIST_VACIA = 25.0;   // cm que lee el sensor con la caja vacía
+const float DIST_LLENA = 5.0;    // cm cuando la carga llega al tope
 const int   OCUP_ALTA  = 90;     // % para avisar que la caja está casi llena
 
 // =====================================================================
@@ -112,8 +107,6 @@ const int ESQUEMA_DATOS = 2;
 #define DHT_TIPO        DHT11
 #define PIN_TRIG        16
 #define PIN_ECHO        34
-#define PIN_TRIG2       32
-#define PIN_ECHO2       33
 #define PIN_PUERTA      27
 #define PIN_RFID_SS     5
 #define PIN_RFID_RST    17
@@ -138,7 +131,7 @@ UniversalTelegramBot bot(BOT_TOKEN, clienteTelegram);
 struct Mensaje { char texto[220]; };   // para Telegram
 struct Evento  { char texto[64]; };    // para Firebase
 struct Estado {
-  float tInt, tExt, humedad, distancia, distancia2;
+  float tInt, tExt, humedad, distancia;
   int ocupacion;
   bool puerta, ventilador, bloqueada, alarma, errorSensor, errorDht;
   char motivo[20];
@@ -153,9 +146,7 @@ volatile unsigned long silenciadoHasta = 0;
 
 // ---------------- Estado del control ----------------
 float tInt = 5.0, tExt = 24.0, humedad = 60.0;
-float distancia = DIST_VACIA, distancia2 = DIST2_VACIA;
-int ocup1 = 0, ocup2 = 0;
-bool turnoSensor2 = false;
+float distancia = DIST_VACIA;
 int ocupacion = 0;
 bool capacidadAlta = false, errorSensor = false, errorDht = false, errorNivel = false;
 bool ventiladorOn = false, ventiladorSalida = false;
@@ -314,7 +305,7 @@ int aPorcentaje(float d, float vacia, float llena) {
 // Copia el estado del control para que la tarea de red lo pueda leer sin riesgo
 void publicarEstado() {
   Estado e;
-  e.tInt = tInt; e.tExt = tExt; e.humedad = humedad; e.distancia = distancia; e.distancia2 = distancia2;
+  e.tInt = tInt; e.tExt = tExt; e.humedad = humedad; e.distancia = distancia;
   e.ocupacion = ocupacion;
   e.puerta = puertaAbierta; e.ventilador = ventiladorSalida; e.bloqueada = !desbloqueada;
   e.alarma = alarma; e.errorSensor = errorSensor; e.errorDht = errorDht;
@@ -362,10 +353,10 @@ bool firebaseEnviar(const char* metodo, const String& ruta, const String& json) 
 String jsonLectura(const Estado& e) {
   char buf[480];
   snprintf(buf, sizeof(buf),
-    "{\"v\":%d,\"ts\":{\".sv\":\"timestamp\"},\"t_int\":%.2f,\"t_ext\":%.1f,\"hum\":%.0f,\"dist\":%.1f,\"dist2\":%.1f,"
+    "{\"v\":%d,\"ts\":{\".sv\":\"timestamp\"},\"t_int\":%.2f,\"t_ext\":%.1f,\"hum\":%.0f,\"dist\":%.1f,"
     "\"ocup\":%d,\"puerta\":%d,\"ventilador\":%d,\"cerradura\":%d,\"alarma\":%d,"
     "\"motivo\":\"%s\",\"error_sensor\":%d,\"uptime\":%lu}",
-    ESQUEMA_DATOS, e.tInt, e.tExt, e.humedad, e.distancia, e.distancia2, e.ocupacion, e.puerta ? 1 : 0, e.ventilador ? 1 : 0,
+    ESQUEMA_DATOS, e.tInt, e.tExt, e.humedad, e.distancia, e.ocupacion, e.puerta ? 1 : 0, e.ventilador ? 1 : 0,
     e.bloqueada ? 1 : 0, e.alarma ? 1 : 0, e.motivo, e.errorSensor ? 1 : 0, e.uptime);
   return String(buf);
 }
@@ -502,9 +493,6 @@ void setup() {
   pinMode(PIN_TRIG, OUTPUT);
   pinMode(PIN_ECHO, INPUT);
   digitalWrite(PIN_TRIG, LOW);
-  pinMode(PIN_TRIG2, OUTPUT);
-  pinMode(PIN_ECHO2, INPUT);
-  digitalWrite(PIN_TRIG2, LOW);
 
   iniciarLcd();
   lcdMensaje("Termo inteligente", "Iniciando...");
@@ -540,7 +528,7 @@ void setup() {
   xTaskCreatePinnedToCore(tareaRed, "red", 16384, NULL, 1, NULL, 0);
 
   Serial.println("Sistema iniciado. Pase una tarjeta (el UID aparece abajo) o escriba un UID en el monitor serie.");
-  Serial.println("t_s,t_int_C,t_ext_C,hum_pct,dist1_cm,dist2_cm,ocup_pct,puerta,ventilador,cerradura,alarma,motivo");
+  Serial.println("t_s,t_int_C,t_ext_C,hum_pct,dist_cm,ocup_pct,puerta,ventilador,cerradura,alarma,motivo");
 }
 
 // =====================================================================
@@ -567,17 +555,14 @@ void loop() {
     if (!errorDht) { humedad = h; tExt = t; }
   }
 
-  // 1c) Capacidad con los dos HC-SR04, uno por turno (cada T_NIVEL/2) para que el eco de uno
-  //     no lo lea el otro. Solo con la tapa cerrada. Ocupación = la mayor de las dos.
-  if (ahora - tUltimoNivel >= T_NIVEL / 2 && !puertaAbierta) {
+  // 1c) Capacidad con el HC-SR04 (solo con la tapa cerrada)
+  if (ahora - tUltimoNivel >= T_NIVEL && !puertaAbierta) {
     tUltimoNivel = ahora;
-    turnoSensor2 = !turnoSensor2;
-    float d = turnoSensor2 ? medirCm(PIN_TRIG2, PIN_ECHO2) : medirCm(PIN_TRIG, PIN_ECHO);
+    float d = medirCm(PIN_TRIG, PIN_ECHO);
     errorNivel = (d < 0);
     if (!errorNivel) {
-      if (turnoSensor2) { distancia2 = d; ocup2 = aPorcentaje(d, DIST2_VACIA, DIST2_LLENA); }
-      else              { distancia  = d; ocup1 = aPorcentaje(d, DIST_VACIA,  DIST_LLENA);  }
-      ocupacion = max(ocup1, ocup2);
+      distancia = d;
+      ocupacion = aPorcentaje(d, DIST_VACIA, DIST_LLENA);
       if (ocupacion >= OCUP_ALTA && !capacidadAlta) {
         capacidadAlta = true;
         registrarEvento("CAPACIDAD_ALTA:" + String(ocupacion) + "%");
@@ -714,7 +699,6 @@ void loop() {
     Serial.print(tExt, 1);                  Serial.print(",");
     Serial.print(humedad, 0);               Serial.print(",");
     Serial.print(distancia, 1);             Serial.print(",");
-    Serial.print(distancia2, 1);            Serial.print(",");
     Serial.print(ocupacion);                Serial.print(",");
     Serial.print(puertaAbierta ? 1 : 0);    Serial.print(",");
     Serial.print(ventiladorSalida ? 1 : 0); Serial.print(",");

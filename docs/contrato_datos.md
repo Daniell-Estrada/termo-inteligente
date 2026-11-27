@@ -23,9 +23,8 @@ Versión actual del esquema: **2**.
 | `t_int` | decimal | °C | Temperatura interna (DS18B20). Es la variable controlada; el rango seguro es de 2 a 8 °C |
 | `t_ext` | decimal | °C | Temperatura exterior (DHT11, lateral izquierdo de la caja) |
 | `hum` | entero | % | Humedad relativa exterior (DHT11) |
-| `dist` | decimal | cm | Distancia que mide el HC-SR04 #1 (arriba, inclinado 30°) |
-| `dist2` | decimal | cm | Distancia que mide el HC-SR04 #2 (horizontal). Desde la versión 2 |
-| `ocup` | entero | % | Ocupación de la caja: el mayor de los dos porcentajes |
+| `dist` | decimal | cm | Distancia que mide el HC-SR04 (arriba, inclinado 30°) |
+| `ocup` | entero | % | Ocupación de la caja calculada con `dist` |
 | `puerta` | 0 / 1 | | 1 = tapa abierta (reed switch) |
 | `ventilador` | 0 / 1 | | 1 = ventilador encendido |
 | `cerradura` | 0 / 1 | | 1 = bloqueada (servo cerrado) |
@@ -42,7 +41,7 @@ Ejemplo:
 {
   "v": 2, "ts": 1795800000000,
   "t_int": 5.12, "t_ext": 24.0, "hum": 61,
-  "dist": 22.4, "dist2": 17.8, "ocup": 13,
+  "dist": 22.4, "ocup": 13,
   "puerta": 0, "ventilador": 0, "cerradura": 1,
   "alarma": 0, "motivo": "OK", "error_sensor": 0, "uptime": 3605
 }

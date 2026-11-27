@@ -7,7 +7,8 @@
     t  DS18B20          h  DHT11          o  OLED
     r  reed: muestra cada cambio durante 15 s (acerque y aleje el imán)
     v  ventilador: 3 s encendido          s  servo: abre y cierra
-    p  puerta: el servo abre 0°->160° y se verifica que el reed cambie
+    p  puerta: el servo cierra (160°), abre (0°) y cierra; se verifica que el reed cambie
+    c  cerrar la puerta (160°, queda sujeta)     x  abrir la puerta (0°, queda sujeta)
 
   Pines iguales a termo_v3_oled.ino.
 */
@@ -25,8 +26,9 @@
 #define PIN_VENTILADOR  26
 #define PIN_SERVO       18
 
-const int SERVO_US_BLOQUEADO    = 500;
-const int SERVO_US_DESBLOQUEADO = 2278;
+// Lógica del montaje: 0° (500 us) = puerta ABIERTA, 160° (2278 us) = puerta CERRADA y bloqueada
+const int SERVO_US_BLOQUEADO    = 2278;
+const int SERVO_US_DESBLOQUEADO = 500;
 
 OneWire ow(PIN_TEMP_INT);
 DallasTemperature ds(&ow);
@@ -157,5 +159,7 @@ void loop() {
     case 'v': pruebaVentilador(); break;
     case 's': pruebaServo(); break;
     case 'p': pruebaPuerta(); break;
+    case 'c': servoA(SERVO_US_BLOQUEADO); Serial.println("Puerta CERRADA (servo en 160 grados, sujeto)"); break;
+    case 'x': servoA(SERVO_US_DESBLOQUEADO); Serial.println("Puerta ABIERTA (servo en 0 grados, sujeto)"); break;
   }
 }

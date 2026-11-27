@@ -59,7 +59,7 @@
 //  2. AJUSTES DEL MONTAJE (revisar en las pruebas)
 // =====================================================================
 const bool BUZZER_ACTIVO = true;          // true: suena solo con voltaje; false: pasivo (necesita tono)
-const bool PUERTA_ABIERTA_EN_ALTO = false; // montaje actual: el imán queda frente al reed con la puerta ABIERTA (BAJO = abierta). Si se mueve el imán a la posición cerrada, poner true
+const bool PUERTA_ABIERTA_EN_ALTO = true; // montaje actual: con la puerta CERRADA el imán queda frente al reed (BAJO); abierta = ALTO
 const bool SERVO_INVERTIDO = false;       // si la cerradura gira al lado contrario, poner true
 const bool USAR_COMPENSACION = true;      // con ambiente caliente el ventilador arranca antes
 
@@ -96,8 +96,9 @@ const unsigned long T_CONFIRMAR    = 3000;   // una alarma debe durar 3 s para a
 const unsigned long T_SILENCIO     = 300000; // /silenciar apaga el buzzer 5 min
 
 // Servo de la cerradura, en microsegundos (500 us = 0°, 2500 us = 180°). Ajustar con la caja armada.
-const int SERVO_US_BLOQUEADO    = 500;    // 0°
-const int SERVO_US_DESBLOQUEADO = 2278;   // ≈160°, el límite que se probó con servo_esp32.ino
+// Lógica del montaje: 0° = puerta ABIERTA (desbloqueada), 160° = puerta CERRADA (bloqueada)
+const int SERVO_US_BLOQUEADO    = 2278;   // ≈160°, el límite que se probó con servo_esp32.ino
+const int SERVO_US_DESBLOQUEADO = 500;    // 0°
 const int SERVO_DURACION_MS     = 300;    // duración de cada recorrido (acelera y frena suave)
 const bool SERVO_SOLTAR = true;           // true: deja de mandar pulsos al llegar (evita zumbido y picos de corriente)
 

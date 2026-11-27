@@ -17,7 +17,7 @@
   CONEXIONES
     DS18B20 (sonda interna) .... DATA → GPIO 4  (+ resistencia 4,7 kΩ entre DATA y 3,3 V)
     DHT11 (ambiente, afuera) ... DATA → GPIO 15 (VCC a 3,3 V) – va en el lateral izquierdo EXTERIOR
-    HC-SR04 (arriba, 30°) ...... TRIG → GPIO 16, ECHO → GPIO 34 POR DIVISOR (1 kΩ arriba, 2 kΩ abajo), VCC a 5 V
+    HC-SR04 (arriba, 30°) ...... TRIG → GPIO 32, ECHO → GPIO 34 POR DIVISOR (1 kΩ arriba, 2 kΩ abajo), VCC a 5 V
     Reed switch KY-021 (tapa) .. S → GPIO 27, (−) → GND  (se usa la resistencia interna)
     RC522 (3,3 V, ¡no 5 V!) .... SDA/SS → GPIO 5, SCK → 13, MOSI → 23, MISO → 19, RST → 17, IRQ sin conectar
     Ventilador ................. GPIO 26 → transistor (ver LEEME: 2N2222 con 1 kΩ en la base, o MOSFET
@@ -111,7 +111,7 @@ const int ESQUEMA_DATOS = 2;
 #define PIN_TEMP_INT    4
 #define PIN_DHT         15
 #define DHT_TIPO        DHT11
-#define PIN_TRIG        16
+#define PIN_TRIG        32
 #define PIN_ECHO        34
 #define PIN_PUERTA      27
 #define PIN_RFID_SS     5

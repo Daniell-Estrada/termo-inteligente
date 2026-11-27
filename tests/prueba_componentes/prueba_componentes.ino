@@ -32,7 +32,7 @@
 #define PIN_VENTILADOR  26
 #define PIN_SERVO       18
 #define PIN_BUZZER      25
-#define PIN_TRIG        16
+#define PIN_TRIG        32
 #define PIN_ECHO        34
 #define PIN_RFID_SS     5
 #define PIN_RFID_RST    17
@@ -146,7 +146,7 @@ void pruebaUltrasonico() {
     Serial.printf("  lectura %d: %s\n", i + 1, eco ? (String(eco * 0.0343 / 2.0, 1) + " cm").c_str() : "sin eco");
     delay(100);
   }
-  if (validas == 0) { resultado("HC-SR04", false, "sin eco: revise VCC a 5 V, TRIG->16, ECHO->divisor->34"); return; }
+  if (validas == 0) { resultado("HC-SR04", false, "sin eco: revise VCC a 5 V, TRIG->32, ECHO->divisor->34"); return; }
   bool ok = validas == 5 && (mx - mn) < 2.0;
   resultado("HC-SR04", ok, String(validas) + "/5 con eco, promedio " + String(suma / validas, 1) + " cm, variacion " + String(mx - mn, 1) + " cm");
 }

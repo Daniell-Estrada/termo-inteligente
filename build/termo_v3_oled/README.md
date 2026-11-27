@@ -19,7 +19,7 @@ ESP32 DevKit con 5 sensores y 4 salidas. Esta versión reemplaza la LCD 16x2 por
 |---|---|---|---|
 | DS18B20 (sonda interna) | DATA | GPIO 4 | Resistencia de 4,7 kΩ entre DATA y 3,3 V |
 | DHT11 (exterior, lateral izquierdo) | DATA | GPIO 15 | VCC a 3,3 V |
-| HC-SR04 (arriba, 30°) | TRIG / ECHO | GPIO 16 / GPIO 34 | ECHO por divisor 1 kΩ (arriba) y 2 kΩ (abajo). VCC a 5 V |
+| HC-SR04 (arriba, 30°) | TRIG / ECHO | GPIO 32 / GPIO 34 | ECHO por divisor 1 kΩ (arriba) y 2 kΩ (abajo). VCC a 5 V |
 | Reed KY-021 (tapa) | S / − | GPIO 27 / GND | Usa la resistencia interna del ESP32 |
 | RC522 | SDA, SCK, MOSI, MISO, RST | 5, 13, 23, 19, 17 | Solo 3,3 V. IRQ sin conectar |
 | OLED SSD1306 | SDA / SCL | GPIO 21 / GPIO 22 | VCC a 3,3 V, dirección 0x3C |

@@ -10,7 +10,7 @@
     d  diagnóstico crudo del DHT11 (nivel del pin y flancos)
     v  ventilador: 3 s encendido          s  servo: abre y cierra
     p  puerta: el servo cierra (160°), abre (0°) y cierra; se verifica que el reed cambie
-    c  cerrar la puerta (150°, queda sujeta)     x  abrir la puerta (0°, se suelta)
+    c  cerrar la puerta (155°, queda sujeta)     x  abrir la puerta (0°, se suelta)
 
   Pines iguales a termo_v3_oled.ino.
 */
@@ -30,7 +30,7 @@
 #define PIN_BUZZER      25
 
 // Lógica del montaje: 0° (500 us) = puerta ABIERTA, 160° (2278 us) = puerta CERRADA y bloqueada
-const int SERVO_US_BLOQUEADO    = 2167;   // ≈150°
+const int SERVO_US_BLOQUEADO    = 2222;   // ≈155°
 const int SERVO_US_DESBLOQUEADO = 500;
 
 OneWire ow(PIN_TEMP_INT);
@@ -190,7 +190,7 @@ void loop() {
     case 'p': pruebaPuerta(); break;
     case 'b': pruebaBuzzer(); break;
     case 'd': diagDht(); break;
-    case 'c': servoA(SERVO_US_BLOQUEADO); Serial.println("Puerta CERRADA (150 grados, servo sujeto)"); break;
+    case 'c': servoA(SERVO_US_BLOQUEADO); Serial.println("Puerta CERRADA (155 grados, servo sujeto)"); break;
     case 'x': servoA(SERVO_US_DESBLOQUEADO); delay(300); servo.detach(); Serial.println("Puerta ABIERTA (0 grados, servo suelto)"); break;
   }
 }

@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Termo inteligente · Monitoreo 2–8 °C</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #ffffff; --text: #1d2733; --muted: #66727f; --line: #e3e7eb;
+    --ok: #1f8a5b; --ok-bg: #e6f4ed; --warn: #b7791f; --warn-bg: #fdf3e1;
+    --bad: #c53030; --bad-bg: #fdeaea; --blue: #2563a8; --blue-bg: #e7f0fa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { background: #12324f; color: #fff; padding: 18px 24px; display: flex; flex-wrap: wrap;
+           align-items: center; justify-content: space-between; gap: 12px; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  header p { margin: 2px 0 0; font-size: 13px; opacity: .8; }
+  .conexion { display: flex; align-items: center; gap: 8px; font-size: 14px; background: rgba(255,255,255,.1);
+              padding: 6px 12px; border-radius: 20px; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; background: #999; }
+  .punto.vivo { background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.3); }
+  .punto.muerto { background: #f87171; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  .banner { border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; font-weight: 600; display: flex;
+            align-items: center; gap: 10px; background: var(--ok-bg); color: var(--ok); }
+  .banner.alarma { background: var(--bad-bg); color: var(--bad); animation: pulso 1.2s infinite; }
+  @keyframes pulso { 50% { opacity: .75; } }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+             letter-spacing: .03em; }
+  .valor { font-size: 32px; font-weight: 700; line-height: 1.1; }
+  .sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .grande { grid-column: span 2; }
+  .estado { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 15px; font-weight: 600; }
+  .s-ok { background: var(--ok-bg); color: var(--ok); }
+  .s-warn { background: var(--warn-bg); color: var(--warn); }
+  .s-bad { background: var(--bad-bg); color: var(--bad); }
+  .s-blue { background: var(--blue-bg); color: var(--blue); }
+  .barra { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; margin-top: 10px; }
+  .barra div { height: 100%; background: var(--blue); width: 0; transition: width .4s; }
+  .seccion { margin-top: 22px; }
+  .seccion-titulo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+                    margin-bottom: 10px; }
+  .seccion-titulo h2 { margin: 0; font-size: 17px; }
+  .controles { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, select { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 7px; border: 1px solid #c9d1d9;
+                   background: #fff; cursor: pointer; }
+  button:hover { background: #f0f3f6; }
+  .kpis { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px; }
+  .kpi .valor { font-size: 26px; }
+  .grafica { height: 320px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+  .vacio { color: var(--muted); text-align: center; padding: 24px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 24px; }
+  @media (max-width: 600px) { .grande { grid-column: span 1; } .valor { font-size: 28px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Termo inteligente para medicamentos</h1>
+    <p>Monitoreo y control de temperatura entre 2 °C y 8 °C · ESP32 + Firebase</p>
+  </div>
+  <div class="conexion"><span class="punto" id="punto"></span><span id="txtConexion">Conectando...</span></div>
+</header>
+
+<main>
+  <div class="banner" id="banner">Esperando datos del termo...</div>
+
+  <div class="grid">
+    <div class="card grande">
+      <h3>Temperatura interior (medicamentos)</h3>
+      <div class="valor" id="tInt">-- °C</div>
+      <div class="sub" id="tIntSub">Rango seguro: 2 °C a 8 °C</div>
+    </div>
+    <div class="card">
+      <h3>Ambiente</h3>
+      <div class="valor" id="tExt">-- °C</div>
+      <div class="sub" id="hum">Humedad: -- %</div>
+    </div>
+    <div class="card">
+      <h3>Capacidad ocupada</h3>
+      <div class="valor" id="ocup">-- %</div>
+      <div class="barra"><div id="ocupBarra"></div></div>
+    </div>
+    <div class="card">
+      <h3>Tapa</h3>
+      <span class="estado" id="puerta">--</span>
+    </div>
+    <div class="card">
+      <h3>Cerradura</h3>
+      <span class="estado" id="cerradura">--</span>
+    </div>
+    <div class="card">
+      <h3>Ventilador</h3>
+      <span class="estado" id="ventilador">--</span>
+    </div>
+  </div>
+
+  <section class="seccion">
+    <div class="seccion-titulo">
+      <h2>Historial de temperatura</h2>
+      <div class="controles">
+        <select id="rango">
+          <option value="120">Última hora</option>
+          <option value="720" selected>Últimas 6 horas</option>
+          <option value="2880">Últimas 24 horas</option>
+        </select>
+        <button id="btnCsv">Descargar historial (CSV)</button>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="card kpi"><h3>Tiempo en rango</h3><div class="valor" id="kRango">--</div><div class="sub">Meta: ≥ 95 %</div></div>
+      <div class="card kpi"><h3>Mínima</h3><div class="valor" id="kMin">--</div></div>
+      <div class="card kpi"><h3>Máxima</h3><div class="valor" id="kMax">--</div></div>
+      <div class="card kpi"><h3>Promedio</h3><div class="valor" id="kProm">--</div></div>
+      <div class="card kpi"><h3>Lecturas</h3><div class="valor" id="kN">--</div><div class="sub">una cada 30 s</div></div>
+    </div>
+    <div class="card"><div class="grafica"><canvas id="grafica"></canvas></div></div>
+  </section>
+
+  <section class="seccion">
+    <div class="seccion-titulo">
+      <h2>Eventos recientes</h2>
+      <div class="controles"><button id="btnCsvEventos">Descargar eventos (CSV)</button></div>
+    </div>
+    <div class="card" style="padding:0">
+      <table>
+        <thead><tr><th>Fecha y hora</th><th>Evento</th><th>Detalle</th></tr></thead>
+        <tbody id="eventos"><tr><td colspan="3" class="vacio">Sin eventos todavía</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<footer>Proyecto final · Automatización y Control de Procesos · Fundamentos de IoT · Universidad de Caldas</footer>
+
+<script>
+// =====================================================================
+//  CONFIGURACIÓN: pegar aquí la URL de la Realtime Database (la misma del ESP32)
+// =====================================================================
+const DATABASE_URL = "https://NOMBRE-DEL-PROYECTO-default-rtdb.firebaseio.com";
+
+const T_MIN = 2, T_MAX = 8;
+const SIN_DATOS_S = 20;   // si no llega nada en 20 s, el termo se marca fuera de línea
+
+const NOMBRES_EVENTO = {
+  SISTEMA_INICIADO: "🔌 Sistema iniciado",
+  ACCESO_OK: "🔓 Acceso autorizado",
+  ACCESO_DENEGADO: "⛔ Tarjeta no autorizada",
+  ACCESO_REMOTO: "📱 Acceso remoto",
+  PUERTA_ABIERTA: "🚪 Tapa abierta",
+  PUERTA_FORZADA: "🚨 Tapa forzada",
+  PUERTA_CERRADA: "🚪 Tapa cerrada",
+  CERRADURA_BLOQUEADA: "🔒 Cerradura bloqueada",
+  CAPACIDAD_ALTA: "📦 Caja casi llena",
+  CAPACIDAD_NORMAL: "📦 Capacidad normal",
+  ALARMA: "⚠️ Alarma",
+  ALARMA_FIN: "✅ Fin de la alarma"
+};
+
+const $ = id => document.getElementById(id);
+const fmt = (v, d = 1) => (v === undefined || v === null || isNaN(v)) ? "--" : Number(v).toFixed(d).replace(".", ",");
+const fecha = ts => ts ? new Date(ts).toLocaleString("es-CO", { dateStyle: "short", timeStyle: "medium" }) : "--";
+const hora = ts => new Date(ts).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
+
+let ultimoTs = 0, historial = [], eventos = [], grafica = null, refHistorial = null;
+
+// ---------------- Estado en vivo ----------------
+function pintarActual(a) {
+  if (!a) return;
+  ultimoTs = a.ts || Date.now();
+  const enRango = a.t_int >= T_MIN && a.t_int <= T_MAX;
+  $("tInt").textContent = a.error_sensor ? "Sin lectura" : fmt(a.t_int) + " °C";
+  $("tInt").style.color = a.error_sensor ? "var(--bad)" : enRango ? "var(--ok)" : "var(--bad)";
+  $("tIntSub").textContent = a.error_sensor ? "Revise la sonda DS18B20"
+    : enRango ? "Dentro del rango seguro (2 °C a 8 °C)" : "FUERA del rango seguro (2 °C a 8 °C)";
+  $("tExt").textContent = fmt(a.t_ext) + " °C";
+  $("hum").textContent = "Humedad: " + fmt(a.hum, 0) + " %";
+  $("ocup").textContent = fmt(a.ocup, 0) + " %";
+  $("ocupBarra").style.width = Math.max(0, Math.min(100, a.ocup || 0)) + "%";
+  $("ocupBarra").style.background = a.ocup >= 90 ? "var(--warn)" : "var(--blue)";
+  ponerEstado("puerta", a.puerta ? "Abierta" : "Cerrada", a.puerta ? "s-warn" : "s-ok");
+  ponerEstado("cerradura", a.cerradura ? "Bloqueada" : "Desbloqueada", a.cerradura ? "s-ok" : "s-warn");
+  ponerEstado("ventilador", a.ventilador ? "Encendido" : "Apagado", a.ventilador ? "s-blue" : "s-ok");
+  const b = $("banner");
+  if (a.alarma) { b.className = "banner alarma"; b.textContent = "⚠️ ALARMA: " + a.motivo; }
+  else { b.className = "banner"; b.textContent = "✅ Todo en orden · medicamentos dentro del rango"; }
+  revisarConexion();
+}
+
+function ponerEstado(id, texto, clase) { const e = $(id); e.textContent = texto; e.className = "estado " + clase; }
+
+function revisarConexion() {
+  const seg = Math.round((Date.now() - ultimoTs) / 1000);
+  const vivo = ultimoTs && seg <= SIN_DATOS_S;
+  $("punto").className = "punto " + (vivo ? "vivo" : "muerto");
+  $("txtConexion").textContent = !ultimoTs ? "Sin datos todavía"
+    : vivo ? "En línea · hace " + Math.max(seg, 0) + " s" : "Fuera de línea · último dato " + fecha(ultimoTs);
+  if (ultimoTs && !vivo) { $("banner").className = "banner alarma"; $("banner").textContent = "📡 El termo no envía datos desde " + fecha(ultimoTs); }
+}
+setInterval(revisarConexion, 1000);
+
+// ---------------- Historial ----------------
+function pintarHistorial() {
+  const datos = historial.filter(h => h.ts && typeof h.t_int === "number" && !h.error_sensor);
+  const n = datos.length;
+  $("kN").textContent = n;
+  if (n) {
+    const t = datos.map(d => d.t_int);
+    const dentro = t.filter(v => v >= T_MIN && v <= T_MAX).length;
+    const pct = dentro * 100 / n;
+    $("kRango").textContent = fmt(pct, 1) + " %";
+    $("kRango").style.color = pct >= 95 ? "var(--ok)" : "var(--bad)";
+    $("kMin").textContent = fmt(Math.min(...t)) + " °C";
+    $("kMax").textContent = fmt(Math.max(...t)) + " °C";
+    $("kProm").textContent = fmt(t.reduce((s, v) => s + v, 0) / n) + " °C";
+  } else ["kRango", "kMin", "kMax", "kProm"].forEach(id => $(id).textContent = "--");
+
+  const etiquetas = datos.map(d => hora(d.ts));
+  const series = [
+    { label: "Interior (°C)", data: datos.map(d => d.t_int), borderColor: "#2563a8", backgroundColor: "#2563a8",
+      borderWidth: 2, pointRadius: 0, tension: .25 },
+    { label: "Ambiente (°C)", data: datos.map(d => d.t_ext), borderColor: "#b7791f", backgroundColor: "#b7791f",
+      borderWidth: 1.5, pointRadius: 0, tension: .25, yAxisID: "y2" },
+    { label: "Límite 8 °C", data: datos.map(() => T_MAX), borderColor: "#c53030", borderDash: [6, 4],
+      borderWidth: 1, pointRadius: 0, fill: false },
+    { label: "Límite 2 °C", data: datos.map(() => T_MIN), borderColor: "#c53030", borderDash: [6, 4],
+      borderWidth: 1, pointRadius: 0, backgroundColor: "rgba(31,138,91,.08)", fill: "-1" }
+  ];
+  if (!grafica) {
+    grafica = new Chart($("grafica"), {
+      type: "line", data: { labels: etiquetas, datasets: series },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+        plugins: { legend: { position: "bottom" } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 10 } },
+          y: { title: { display: true, text: "Interior (°C)" }, suggestedMin: 0, suggestedMax: 12 },
+          y2: { position: "right", title: { display: true, text: "Ambiente (°C)" }, grid: { drawOnChartArea: false } }
+        }
+      }
+    });
+  } else { grafica.data.labels = etiquetas; grafica.data.datasets = series; grafica.update(); }
+}
+
+// ---------------- Eventos ----------------
+function pintarEventos() {
+  const tb = $("eventos");
+  if (!eventos.length) { tb.innerHTML = '<tr><td colspan="3" class="vacio">Sin eventos todavía</td></tr>'; return; }
+  tb.innerHTML = "";
+  [...eventos].reverse().forEach(e => {
+    const tr = document.createElement("tr");
+    [fecha(e.ts), NOMBRES_EVENTO[e.tipo] || e.tipo, e.detalle || ""].forEach(txt => {
+      const td = document.createElement("td"); td.textContent = txt; tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+}
+
+// ---------------- Descargas CSV (para Excel) ----------------
+function descargarCsv(nombre, encabezado, filas) {
+  const csv = "﻿" + [encabezado.join(";"), ...filas.map(f => f.join(";"))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = nombre; a.click();
+}
+const num = v => (v === undefined || v === null) ? "" : String(v).replace(".", ",");
+
+$("btnCsv").onclick = () => descargarCsv("historial_termo.csv",
+  ["fecha_hora", "t_int_C", "t_ext_C", "humedad_pct", "distancia_cm", "ocupacion_pct", "puerta", "ventilador", "cerradura", "alarma", "motivo"],
+  historial.map(h => [fecha(h.ts), num(h.t_int), num(h.t_ext), num(h.hum), num(h.dist), num(h.ocup),
+                      h.puerta, h.ventilador, h.cerradura, h.alarma, h.motivo]));
+$("btnCsvEventos").onclick = () => descargarCsv("eventos_termo.csv", ["fecha_hora", "evento", "detalle"],
+  eventos.map(e => [fecha(e.ts), e.tipo, e.detalle || ""]));
+
+// ---------------- Conexión con Firebase ----------------
+function iniciarFirebase() {
+  firebase.initializeApp({ databaseURL: DATABASE_URL });
+  const db = firebase.database();
+  db.ref(".info/connected").on("value", s => { if (!s.val() && !ultimoTs) $("txtConexion").textContent = "Conectando con Firebase..."; });
+  db.ref("termo/actual").on("value", s => pintarActual(s.val()));
+  db.ref("termo/eventos").limitToLast(30).on("value", s => { eventos = Object.values(s.val() || {}); pintarEventos(); });
+  const suscribir = () => {
+    if (refHistorial) refHistorial.off();
+    refHistorial = db.ref("termo/historial").limitToLast(Number($("rango").value));
+    refHistorial.on("value", s => { historial = Object.values(s.val() || {}); pintarHistorial(); });
+  };
+  $("rango").onchange = suscribir;
+  suscribir();
+}
+
+// ---------------- Modo demostración (abrir con ?demo=1) ----------------
+function iniciarDemo() {
+  const ahora = Date.now(); let t = 5;
+  historial = Array.from({ length: 720 }, (_, i) => {
+    t += (Math.random() - .45) * .3; if (t > 6.2) t -= 1.2; if (i === 400) t = 8.6;
+    return { ts: ahora - (720 - i) * 30000, t_int: +t.toFixed(2), t_ext: 24 + Math.sin(i / 90) * 3, hum: 65, dist: 16, ocup: 45,
+             puerta: 0, ventilador: t > 5 ? 1 : 0, cerradura: 1, alarma: t > 8 ? 1 : 0, motivo: t > 8 ? "TEMP ALTA" : "OK" };
+  });
+  eventos = [
+    { ts: ahora - 600000, tipo: "ACCESO_OK", detalle: "Regente" }, { ts: ahora - 590000, tipo: "PUERTA_ABIERTA", detalle: "Regente" },
+    { ts: ahora - 560000, tipo: "PUERTA_CERRADA" }, { ts: ahora - 300000, tipo: "ACCESO_DENEGADO", detalle: "5A3F21C4" },
+    { ts: ahora - 120000, tipo: "CAPACIDAD_ALTA", detalle: "91%" }
+  ];
+  pintarHistorial(); pintarEventos();
+  const vivo = () => pintarActual({ ...historial[historial.length - 1], ts: Date.now(), ocup: 45 });
+  vivo(); setInterval(vivo, 5000);
+  $("rango").onchange = pintarHistorial;
+}
+
+if (new URLSearchParams(location.search).has("demo")) iniciarDemo();
+else if (DATABASE_URL.includes("NOMBRE-DEL-PROYECTO")) {
+  $("banner").className = "banner alarma";
+  $("banner").textContent = "Falta configurar DATABASE_URL en index.html (o abra la página con ?demo=1 para ver un ejemplo).";
+} else iniciarFirebase();
+</script>
+</body>
+</html>

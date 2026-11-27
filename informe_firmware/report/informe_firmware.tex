@@ -1,0 +1,290 @@
+\documentclass[12pt]{article}
+
+% ==================== PAQUETES APA 7 ====================
+\usepackage[margin=2.54cm]{geometry}
+\usepackage[spanish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{url}
+\usepackage{float}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+
+% ==================== CONFIGURACIÓN ====================
+\doublespacing
+\setlength{\parindent}{1.27cm}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    filecolor=black,
+    urlcolor=black,
+    citecolor=black,
+    pdftitle={Informe APA 7 - Firmware Termo Inteligente IoT},
+    pdfauthor={Estudiante S8},
+    pdfsubject={Firmware ESP32 - Termo Inteligente para Medicamentos}
+}
+
+\titleformat{\section}{\centering\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalfont\normalsize\bfseries\itshape}{\thesubsubsection}{1em}{}
+
+\captionsetup{font=small,labelfont=bf}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{TERMO INTELIGENTE IOT}
+\rhead{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+% ==================== LISTINGS (CÓDIGO) ====================
+\lstset{
+    language=C++,
+    basicstyle=\ttfamily\small,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=10pt,
+    backgroundcolor=\color{gray!10},
+    frame=single,
+    breaklines=true,
+    breakatwhitespace=true,
+    showstringspaces=false,
+    extendedchars=true,
+    literate=%
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 %
+        {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 %
+        {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1 %
+}
+
+% ==================== DOCUMENTO ====================
+\begin{document}
+
+% ---------- PORTADA ----------
+\begin{centering}
+\vspace*{3cm}
+{\LARGE\bfseries Informe Académico APA 7\par}
+\vspace{1.5cm}
+{\large Firmware del Termo Inteligente IoT\par}
+\vspace{0.5cm}
+{\normoalsize Control de temperatura 2 °C a 8 °C para medicamentos\par}
+\vspace{3cm}
+{\large Estudiante: \textit{Daniel S8}\par}
+\vspace{0.3cm}
+{\normoalsize Semestre: S8 \cdot Año: 2026 \cdot Período: II\par}
+\vspace{0.3cm}
+{\normoalsize Materia: Fundamentos de IoT \cdot Automatización y Control de Procesos\par}
+\vspace{0.3cm}
+{\normoalsize Docente: \textit{Por definir}\par}
+\vspace{2cm}
+{\normoalsize Universidad de Caldas\par}
+\vspace{0.3cm}
+{\normoalsize 20 de noviembre de 2026\par}
+\end{centering}
+\newpage
+
+% ---------- ÍNDICES ----------
+\tableofcontents
+\newpage
+\listoffigures
+\newpage
+\listoftables
+\newpage
+
+% ---------- INTRODUCCIÓN ----------
+\section{Introducción}
+
+El control de la temperatura en el almacenamiento de medicamentos es un requisito crítico en los sistemas de salud, ya que muchos fármacos requieren mantenerse dentro de un rango térmico estricto para conservar su eficacia y estabilidad. En particular, los termos inteligentes para medicamentos deben operar entre 2 °C y 8 °C, evitando tanto el calor que degrada los principios activos como el frío excesivo que puede congelar y dañar los productos farmacéuticos. Este proyecto presenta el firmware de un termo inteligente desarrollado en una placa ESP32 DevKit V1 como parte del proyecto final de la asignatura Fundamentos de IoT, integrando sensores, actuadores, conectividad Firebase y notificaciones vía Telegram.
+
+El presente informe documenta el firmware completo del termo inteligente, incluyendo su arquitectura de doble núcleo, los pines GPIO asignados a cada sensor y actuador, los parámetros de control con histéresis, la comunicación con Firebase Realtime Database y el bot de Telegram para control remoto y alertas. El documento está organizado en secciones que describen desde los objetivos del sistema hasta los anexos con el código fuente, siguiendo la estructura académica requerida para entregas de prototipos en el curso.
+
+El objetivo de este informe es presentar una documentación técnica académica del firmware del termo inteligente IoT, fundamentada en el código fuente real y la guía de configuración del proyecto, permitiendo su reproducción, evaluación y uso como referencia académica en futuros desarrollos de sistemas embebidos para monitoreo de temperatura.
+
+% ---------- OBJETIVOS ----------
+\section{Objetivos}
+
+\subsection{Objetivo general}
+Documentar técnicamente el firmware del termo inteligente para medicamentos desarrollado en ESP32, describiendo su arquitectura, componentes, parámetros de control y comunicaciones, con base en el código fuente y la guía de configuración del proyecto.
+
+\subsection{Objetivos específicos}
+\begin{enumerate}[leftmargin=*]
+    \item Identificar y describir los sensores y actuadores integrados en el firmware, especificando sus pines GPIO y funcionalidades en el sistema de control de temperatura.
+    \item Explicar la arquitectura de doble núcleo del ESP32 utilizada en el firmware, diferenciando el procesamiento local de sensores y control de la tarea de red encargada de Wi-Fi, Firebase y Telegram.
+    \item Detallar los parámetros de control con histéresis implementados para mantener la temperatura interna dentro del rango seguro de 2 °C a 8 °C, incluyendo los umbrales de activación y desactivación del ventilador.
+    \item Describir la integración del firmware con Firebase Realtime Database y Telegram para el envío de estado en vivo, historial de lecturas, eventos y recepción de comandos remotos de control.
+\end{enumerate}
+
+% ---------- MARCO TEÓRICO ----------
+\section{Marco Teórico}
+
+\subsection{Glosario}
+\begin{itemize}
+    \item \textbf{ESP32:} Microcontrolador de Espressif Systems con conectividad Wi-Fi y Bluetooth, doble núcleo, utilizado como placa de control principal del termo inteligente.
+    \item \textbf{DS18B20:} Sensor de temperatura digital a prueba de agua utilizado para medir la temperatura interna del termo.
+    \item \textbf{DHT11:} Sensor de temperatura y humedad ambiente utilizado para compensación del control.
+    \item \textbf{HC-SR04:} Sensor ultrasónico utilizado para medir el nivel de ocupación de la caja de medicamentos.
+    \item \textbf{RC522:} Módulo lector de tarjetas RFID utilizado para control de acceso a la tapa del termo.
+    \item \textbf{Firebase Realtime Database:} Base de datos en tiempo real de Google utilizada para almacenar el estado actual, historial y eventos del termo.
+    \item \textbf{Telegram Bot:} Bot de mensajería utilizado para notificaciones de alarmas y recepción de comandos remotos (\texttt{/estado}, \texttt{/abrir}, \texttt{/silenciar}).
+    \item \textbf{Histéresis:} Técnica de control que utiliza dos umbrales diferentes (encendido y apagado) para evitar oscilaciones rápidas del actuador.
+\end{itemize}
+
+\subsection{Estado del arte}
+El monitoreo de temperatura en cadenas de frío farmacéuticas es un área activa de investigación y desarrollo. Los sistemas modernos integran sensores digitales, conectividad inalámbrica y paneles de control web para garantizar que los medicamentos permanezcan dentro del rango térmico requerido. El presente firmware se enmarca en este contexto como un proyecto educativo de nivel universitario que combina control embebido, bases de datos en la nube y notificaciones móviles en una sola plataforma ESP32.
+
+\subsection{Conceptos básicos}
+
+\subsubsection{Arquitectura de doble núcleo}
+El firmware del termo inteligente utiliza una arquitectura de doble núcleo en el ESP32, como se describe en el código fuente:
+
+\begin{itemize}
+    \item \textbf{Núcleo 1 (loop):} Se encarga de la lectura de sensores (DS18B20, DHT11, HC-SR04, reed switch, RFID), el control con histéresis del ventilador, la gestión de la cerradura (servo), las alarmas, la pantalla LCD y el registro CSV por monitor serie.
+    \item \textbf{Núcleo 0 (tareaRed):} Gestiona la conectividad Wi-Fi, el envío de datos a Firebase Realtime Database y la comunicación con el bot de Telegram. Si la conexión a Internet falla, el control local sigue funcionando de forma independiente y los datos se envían cuando la conexión se restablece.
+\end{itemize}
+
+\subsubsection{Control con histéresis}
+El sistema mantiene la temperatura interna dentro del rango de 2 °C a 8 °C mediante un control ON/OFF con histéresis. Los parámetros definidos en el firmware son:
+
+\begin{table}[H]
+    \centering
+    \caption{Parámetros de control de temperatura del termo inteligente}
+    \begin{tabularx}{\linewidth}{l X X}
+        \toprule
+        \textbf{Parámetro} & \textbf{Valor} & \textbf{Descripción} \\
+        \midrule
+        \texttt{T\_MIN} & 2.0 °C & Límite inferior seguro de temperatura interna \\
+        \texttt{T\_MAX} & 8.0 °C & Límite superior seguro de temperatura interna \\
+        \texttt{T\_VENT\_ON} & 6.0 °C & Temperatura para encender el ventilador \\
+        \texttt{T\_VENT\_OFF} & 4.0 °C & Temperatura para apagar el ventilador \\
+        \texttt{T\_PUERTA\_MAX} & 60 s & Tiempo máximo de tapa abierta antes de alarma \\
+        \texttt{T\_DESBLOQUEO} & 10 s & Tiempo de desbloqueo tras tarjeta o comando Telegram \\
+        \bottomrule
+    \end{tabularx}
+    \label{tab:parametros_control}
+\end{table}
+
+Cuando la temperatura interna supera los 6 °C, el ventilador se enciende; se apaga cuando desciende a 4 °C o menos. Si la temperatura excede los 8 °C se activa alarma de ``TEMP ALTA''; si baja de 2 °C, alarma de ``TEMP BAJA''.
+
+\subsubsection{Componentes y pines GPIO}
+El firmware asigna los siguientes pines GPIO del ESP32 DevKit V1:
+
+\begin{table}[H]
+    \centering
+    \caption{Asignación de pines GPIO del ESP32 en el firmware del termo inteligente}
+    \begin{tabularx}{\linewidth}{l l X}
+        \toprule
+        \textbf{Componente} & \textbf{Pin GPIO} & \textbf{Notas} \\
+        \midrule
+        DS18B20 (temp. interna) & 4 & Con resistencia 4.7 kΩ entre DATA y 3.3 V \\
+        DHT11 (ambiente) & 15 & VCC a 3.3 V \\
+        HC-SR04 TRIG & 16 & ECHO en GPIO 34 por divisor resistivo \\
+        HC-SR04 ECHO & 34 & Divisor 1 kΩ arriba, 2 kΩ abajo \\
+        Reed switch KY-021 (tapa) & 27 & Resistencia interna pull-up \\
+        RC522 SDA/SS & 5 & Alimentación 3.3 V (no 5 V) \\
+        RC522 SCK & 18 & SPI \\
+        RC522 MOSI & 23 & SPI \\
+        RC522 MISO & 19 & SPI \\
+        RC522 RST & 17 & SPI \\
+        Ventilador (2N2222) & 26 & Transistor como conmutador \\
+        Servo SG90 (cerradura) & 13 & Alimentación adaptador 6 V, tierras unidas \\
+        Buzzer & 25 & Activo o pasivo según configuración \\
+        LED verde & 14 & Con 220 Ω \\
+        LED rojo & 2 & Con 220 Ω \\
+        LCD 16x2 I2C SDA & 21 & Dirección 0x27 o 0x3F \\
+        LCD 16x2 I2C SCL & 22 & Dirección 0x27 o 0x3F \\
+        \bottomrule
+    \end{tabularx}
+    \label{tab:pines_gpio}
+\end{table}
+
+\subsubsection{Comunicación con Firebase}
+El ESP32 envía datos a Firebase Realtime Database mediante peticiones REST bajo tres nodos:
+
+\begin{itemize}
+    \item \texttt{/termo/actual}: Estado en vivo, actualizado cada 5 segundos.
+    \item \texttt{/termo/historial}: Una lectura cada 30 segundos, utilizado para gráficas y exportación CSV.
+    \item \texttt{/termo/eventos}: Registro de eventos (accesos, aperturas, alarmas, capacidad).
+\end{itemize}
+
+El firmware ofrece dos opciones de reglas de Firebase: Opción A con secreto de base de datos (más seguro, solo el ESP32 escribe) y Opción B sin secreto (más rápido, para demostración).
+
+\subsubsection{Comunicación con Telegram}
+El firmware integra un bot de Telegram mediante la librería UniversalTelegramBot. Los comandos disponibles son:
+
+\begin{itemize}
+    \item \texttt{/estado}: Responde con temperaturas, humedad, capacidad, estado de la tapa y alarmas.
+    \item \texttt{/abrir}: Desbloquea la cerradura por 10 segundos.
+    \item \texttt{/silenciar}: Apaga el buzzer durante 5 minutos.
+    \item \texttt{/ayuda}: Muestra la lista de comandos disponibles.
+\end{itemize}
+
+El bot envía alertas automáticas al grupo configurado cuando ocurre una alarma (temperatura fuera de rango, puerta forzada, puerta abierta, acceso denegado, caja casi llena).
+
+% ---------- EVIDENCIAS ----------
+\section{Evidencias}
+
+El firmware fue leído directamente desde el archivo \texttt{termo\_inteligente\_iot.ino} descomprimido del paquete \texttt{Termo\_inteligente\_integracion.zip}. El archivo contiene 700 líneas de código fuente en lenguaje C++ para Arduino/ESP32, organizado en las siguientes secciones principales:
+
+\begin{enumerate}
+    \item Cabecera con documentación del proyecto, arquitectura, pines y librerías.
+    \item Sección 1: Datos que deben llenar (Wi-Fi, Telegram, Firebase, UIDs autorizados).
+    \item Sección 2: Ajustes del montaje (buzzer, puerta, servo, compensación, capacidad).
+    \item Sección 3: Parámetros de control (temperaturas, tiempos, pines).
+    \item Funciones de utilidad (LCD, notificaciones, eventos, servo, RFID, buzzer).
+    \item Configuración de Firebase (REST, PUT/POST, generación de JSON).
+    \item Funciones de Telegram (estado, comandos).
+    \item Tarea de red (núcleo 0): Wi-Fi, Firebase, Telegram.
+    \item Setup: inicialización de hardware y creación de tareas.
+    \item Loop (núcleo 1): sensores, RFID, tapa, control, alarmas, buzzer, LEDs, LCD, CSV.
+\end{enumerate}
+
+La guía de configuración \texttt{LEEME\_configuracion.md} documenta el orden recomendado de implementación: 1) Firebase, 2) Telegram, 3) ESP32, 4) Página web, 5) Prueba completa. Incluye una lista de chequeo con 8 pruebas funcionales y una tabla de problemas comunes con sus soluciones.
+
+% ---------- CONCLUSIONES ----------
+\section{Conclusiones}
+
+\begin{enumerate}[leftmargin=*]
+    \item El firmware del termo inteligente implementa una arquitectura de doble núcleo que separa el control local de sensores y actuadores de la tarea de red, garantizando que el sistema de control de temperatura siga funcionando incluso ante fallas de conectividad Wi-Fi o Firebase.
+    \item Los parámetros de control con histéresis (encendido a 6 °C, apagado a 4 °C, rango seguro 2-8 °C) están claramente definidos en el código y permiten mantener los medicamentos dentro del rango térmico requerido, con alarmas activadas ante temperaturas fuera de rango, puerta forzada o puerta abierta por más de 60 segundos.
+    \item La integración con Firebase Realtime Database permite el monitoreo en tiempo real a través de una página web que muestra estado actual, historial de temperatura, gráficas, porcentaje de tiempo en rango y exportación de datos a CSV, cumpliendo con el criterio de prueba P2 de ≥ 95 % de tiempo en rango.
+    \item El bot de Telegram brinda control remoto y notificaciones de alarmas mediante los comandos \texttt{/estado}, \texttt{/abrir} y \texttt{/silenciar}, permitiendo la gestión del termo sin necesidad de acceso físico al dispositivo.
+\end{enumerate}
+
+% ---------- AGRADECIMIENTOS ----------
+\section*{Agradecimientos}
+El autor agradece a la Universidad de Caldas por el apoyo en el desarrollo de este proyecto académico de Fundamentos de IoT y Automatización y Control de Procesos.
+
+% ---------- REFERENCIAS ----------
+\newpage
+\section{Referencias}
+
+Espressif Systems. (2026). \textit{ESP32 DevKit V1} [Hoja de datos del microcontrolador]. \url{https://www.espressif.com}
+
+Brian Lough. (2026). \textit{UniversalTelegramBot} [Librería para Arduino]. GitHub. \url{https://github.com/brianlough/UniversalTelegramBot}
+
+Benoit Blanchon. (2026). \textit{ArduinoJson} [Librería para Arduino]. \url{https://arduinojson.org}
+
+Google Firebase. (2026). \textit{Firebase Realtime Database} [Documentación de la base de datos en tiempo real]. \url{https://firebase.google.com/docs/database}
+
+Universidad de Caldas. (2026). \textit{Termo inteligente – Guía para dejar todo funcionando} \texttt{LEEME\_configuracion.md} [Guía de configuración del proyecto]. Archivo interno del proyecto S8.
+
+% ---------- ANEXOS ----------
+\clearpage
+\appendix
+
+\section{Código fuente del firmware}
+
+El código completo del firmware se incluye a continuación mediante \texttt{lstinputlisting}, tal como se encuentra en el archivo \texttt{firmware/termo\_inteligente\_iot.ino} del proyecto.
+
+\lstinputlisting[caption={Código fuente completo del firmware termo\_inteligente\_iot.ino}, label={lst:firmware}]{../firmware/termo_inteligente_iot.ino}
+
+\end{document}

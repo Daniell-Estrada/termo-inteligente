@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<analyzerinfo>
+        <error id="syntaxError" severity="error" msg="Code &apos;ESP32PWM::allocateTimer&apos; is invalid C code." verbose="Code &apos;ESP32PWM::allocateTimer&apos; is invalid C code.: Use --std, -x or --language to enforce C++. Or --cpp-header-probe to identify C++ headers via the Emacs marker." file0="/home/daniell/S8/FIOT/deliveries/project/build/termo_inteligente_iot/termo_inteligente_iot.ino">
+            <location file="/home/daniell/S8/FIOT/deliveries/project/build/termo_inteligente_iot/termo_inteligente_iot.ino" line="497" column="3"/>
+        </error>
+  <hash>1344380750711335273</hash>
+</analyzerinfo>

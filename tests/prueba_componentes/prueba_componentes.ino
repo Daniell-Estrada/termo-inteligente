@@ -7,6 +7,7 @@
     t  DS18B20          h  DHT11          o  OLED
     r  reed: muestra cada cambio durante 15 s (acerque y aleje el imán)
     v  ventilador: 3 s encendido          s  servo: abre y cierra
+    p  puerta: el servo abre 0°->160° y se verifica que el reed cambie
 
   Pines iguales a termo_v3_oled.ino.
 */
@@ -103,6 +104,31 @@ void pruebaServo() {
   resultado("SERVO", true, "GPIO 18 envio cerrado-abierto-cerrado; confirme a la vista el recorrido");
 }
 
+// Mueve el servo con la curva suave y lo deja sujeto (no hace detach)
+void servoA(int us) {
+  if (!servo.attached()) { servo.attach(PIN_SERVO, 500, 2500); servo.writeMicroseconds(SERVO_US_BLOQUEADO); delay(300); }
+  int desde = servo.readMicroseconds();
+  for (int t = 0; t <= 300; t += 20) {
+    float k = (1 - cos(PI * t / 300.0)) / 2;
+    servo.writeMicroseconds(desde + (us - desde) * k); delay(20);
+  }
+}
+
+// El servo abre la puerta (0° -> 160°) y el reed debe cambiar de estado
+void pruebaPuerta() {
+  servoA(SERVO_US_BLOQUEADO); delay(800);
+  int cerrada = digitalRead(PIN_PUERTA);
+  servoA(SERVO_US_DESBLOQUEADO); delay(1200);
+  int abierta = digitalRead(PIN_PUERTA);
+  servoA(SERVO_US_BLOQUEADO); delay(1200);
+  int cerrada2 = digitalRead(PIN_PUERTA);
+  servo.detach();
+  bool ok = (cerrada != abierta) && (cerrada == cerrada2);
+  resultado("PUERTA+REED", ok, String("cerrada=") + cerrada + " abierta=" + abierta + " cerrada otra vez=" + cerrada2 +
+            (ok ? (cerrada == 0 ? " (iman cerca = BAJO: PUERTA_ABIERTA_EN_ALTO = true)" : " (al reves: PUERTA_ABIERTA_EN_ALTO = false)")
+                : " (el reed no cambio: revise S->27, posicion del iman o si la puerta abre)"));
+}
+
 void setup() {
   Serial.begin(115200); delay(300);
   pinMode(PIN_PUERTA, INPUT_PULLUP);
@@ -114,7 +140,7 @@ void setup() {
     if (Wire.endTransmission() == 0 && oled.begin(SSD1306_SWITCHCAPVCC, a)) oledOk = true;
   }
   ds.begin(); dht.begin();
-  Serial.println("LISTO. Comandos: a t h o r v s");
+  Serial.println("LISTO. Comandos: a t h o r v s p");
 }
 
 void loop() {
@@ -130,5 +156,6 @@ void loop() {
     case 'r': pruebaReed(15000); break;
     case 'v': pruebaVentilador(); break;
     case 's': pruebaServo(); break;
+    case 'p': pruebaPuerta(); break;
   }
 }

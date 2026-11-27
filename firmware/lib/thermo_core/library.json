@@ -1,0 +1,13 @@
+{
+  "name": "thermo_core",
+  "version": "3.0.0",
+  "description": "Hardware-independent control logic for the smart medicine thermo",
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "flags": "-std=gnu++17"
+  },
+  "dependencies": {
+    "bblanchon/ArduinoJson": "7.4.3"
+  }
+}

@@ -584,8 +584,13 @@ void loop() {
     tUltimoDht = ahora;
     float h = dht.readHumidity();
     float t = dht.readTemperature();
-    errorDht = isnan(h) || isnan(t);
-    if (!errorDht) { humedad = h; tExt = t; }
+    // El DHT11 a veces entrega una trama mala (p. ej. 0,9 °C y 0 %). Se descarta y se conserva la
+    // lectura anterior; solo se marca error si fallan 5 lecturas seguidas (10 s).
+    static int fallasDht = 0;
+    bool valida = !isnan(h) && !isnan(t) && h >= 5 && h <= 100 && t > 1 && t < 60;
+    if (valida) { humedad = h; tExt = t; fallasDht = 0; }
+    else fallasDht++;
+    errorDht = fallasDht >= 5;
   }
 
   // 1c) Capacidad con el HC-SR04 (solo con la tapa cerrada)

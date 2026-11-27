@@ -8,6 +8,8 @@
     r  reed: muestra cada cambio durante 15 s (acerque y aleje el imán)
     b  buzzer: 1 s continuo (activo) y 1 s de tono (pasivo)
     d  diagnóstico crudo del DHT11 (nivel del pin y flancos)
+    u  HC-SR04: 5 lecturas de distancia
+    f  RC522: verifica el chip y espera una tarjeta 10 s
     v  ventilador: 3 s encendido          s  servo: abre y cierra
     p  puerta: el servo cierra (160°), abre (0°) y cierra; se verifica que el reed cambie
     c  cerrar la puerta (148°, queda sujeta)     x  abrir la puerta (0°, se suelta)
@@ -21,6 +23,8 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <ESP32Servo.h>
+#include <SPI.h>
+#include <MFRC522.h>
 
 #define PIN_TEMP_INT    4
 #define PIN_DHT         15
@@ -28,6 +32,13 @@
 #define PIN_VENTILADOR  26
 #define PIN_SERVO       18
 #define PIN_BUZZER      25
+#define PIN_TRIG        16
+#define PIN_ECHO        34
+#define PIN_RFID_SS     5
+#define PIN_RFID_RST    17
+#define PIN_RFID_SCK    13
+#define PIN_RFID_MISO   19
+#define PIN_RFID_MOSI   23
 
 // Lógica del montaje: 0° (500 us) = puerta ABIERTA, 160° (2278 us) = puerta CERRADA y bloqueada
 const int SERVO_US_BLOQUEADO    = 2144;   // ≈148°
@@ -38,6 +49,7 @@ DallasTemperature ds(&ow);
 DHT dht(PIN_DHT, DHT11);
 Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 Servo servo;
+MFRC522 rfid(PIN_RFID_SS, PIN_RFID_RST);
 bool oledOk = false;
 
 void resultado(const char* comp, bool ok, String detalle) {
@@ -123,6 +135,41 @@ void diagDht() {
              "no responde: revise VCC a 3V3, GND y DATA al GPIO 15, o sensor dañado"));
 }
 
+// HC-SR04: 5 lecturas; pasa si todas tienen eco y varían menos de 2 cm
+void pruebaUltrasonico() {
+  float mn = 999, mx = -1, suma = 0; int validas = 0;
+  for (int i = 0; i < 5; i++) {
+    digitalWrite(PIN_TRIG, LOW); delayMicroseconds(2);
+    digitalWrite(PIN_TRIG, HIGH); delayMicroseconds(10); digitalWrite(PIN_TRIG, LOW);
+    unsigned long eco = pulseIn(PIN_ECHO, HIGH, 30000);
+    if (eco > 0) { float d = eco * 0.0343 / 2.0; suma += d; mn = min(mn, d); mx = max(mx, d); validas++; }
+    Serial.printf("  lectura %d: %s\n", i + 1, eco ? (String(eco * 0.0343 / 2.0, 1) + " cm").c_str() : "sin eco");
+    delay(100);
+  }
+  if (validas == 0) { resultado("HC-SR04", false, "sin eco: revise VCC a 5 V, TRIG->16, ECHO->divisor->34"); return; }
+  bool ok = validas == 5 && (mx - mn) < 2.0;
+  resultado("HC-SR04", ok, String(validas) + "/5 con eco, promedio " + String(suma / validas, 1) + " cm, variacion " + String(mx - mn, 1) + " cm");
+}
+
+// RC522: verifica el chip y espera una tarjeta 10 s
+void pruebaRfid() {
+  byte v = rfid.PCD_ReadRegister(MFRC522::VersionReg);
+  if (v == 0x00 || v == 0xFF) { resultado("RC522", false, "no responde (version 0x" + String(v, HEX) + "): revise 3,3 V, SDA->5, SCK->13, MOSI->23, MISO->19, RST->17"); return; }
+  Serial.printf("RC522 version 0x%02X. Acerque una tarjeta (10 s)...\n", v);
+  unsigned long t0 = millis();
+  while (millis() - t0 < 10000) {
+    if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+      String uid;
+      for (byte i = 0; i < rfid.uid.size; i++) { if (rfid.uid.uidByte[i] < 0x10) uid += "0"; uid += String(rfid.uid.uidByte[i], HEX); }
+      uid.toUpperCase(); rfid.PICC_HaltA();
+      resultado("RC522", true, "version 0x" + String(v, HEX) + ", tarjeta UID " + uid);
+      return;
+    }
+    delay(50);
+  }
+  resultado("RC522", true, "chip responde (version 0x" + String(v, HEX) + "), no se paso tarjeta en 10 s");
+}
+
 // Buzzer: 1 s de voltaje continuo (suena si es ACTIVO) y luego 1 s de tono (suena si es PASIVO)
 void pruebaBuzzer() {
   Serial.println("Buzzer fase 1: voltaje continuo 1 s (activo)...");
@@ -164,6 +211,8 @@ void setup() {
   Serial.begin(115200); delay(300);
   pinMode(PIN_PUERTA, INPUT_PULLUP);
   pinMode(PIN_VENTILADOR, OUTPUT); digitalWrite(PIN_VENTILADOR, LOW);
+  pinMode(PIN_TRIG, OUTPUT); digitalWrite(PIN_TRIG, LOW); pinMode(PIN_ECHO, INPUT);
+  SPI.begin(PIN_RFID_SCK, PIN_RFID_MISO, PIN_RFID_MOSI, PIN_RFID_SS); rfid.PCD_Init();
   Wire.begin(21, 22);
   for (byte a : {0x3C, 0x3D}) {
     if (oledOk) break;
@@ -171,7 +220,7 @@ void setup() {
     if (Wire.endTransmission() == 0 && oled.begin(SSD1306_SWITCHCAPVCC, a)) oledOk = true;
   }
   ds.begin(); dht.begin();
-  Serial.println("LISTO. Comandos: a t h o r v s p b c x");
+  Serial.println("LISTO. Comandos: a t h o r v s p b c x d u f");
 }
 
 void loop() {
@@ -179,7 +228,7 @@ void loop() {
   char c = Serial.read();
   switch (c) {
     case 'a': Serial.println("== Pruebas automaticas ==");
-              pruebaDs18b20(); pruebaDht11(); pruebaOled(); pruebaReed(5000); pruebaVentilador(); pruebaServo();
+              pruebaDs18b20(); pruebaDht11(); pruebaOled(); pruebaUltrasonico(); pruebaRfid(); pruebaBuzzer(); pruebaVentilador(); pruebaPuerta(); servoA(SERVO_US_BLOQUEADO);
               Serial.println("== Fin =="); break;
     case 't': pruebaDs18b20(); break;
     case 'h': pruebaDht11(); break;
@@ -190,6 +239,8 @@ void loop() {
     case 'p': pruebaPuerta(); break;
     case 'b': pruebaBuzzer(); break;
     case 'd': diagDht(); break;
+    case 'u': pruebaUltrasonico(); break;
+    case 'f': pruebaRfid(); break;
     case 'c': servoA(SERVO_US_BLOQUEADO); Serial.println("Puerta CERRADA (148 grados, servo sujeto)"); break;
     case 'x': servoA(SERVO_US_DESBLOQUEADO); delay(300); servo.detach(); Serial.println("Puerta ABIERTA (0 grados, servo suelto)"); break;
   }

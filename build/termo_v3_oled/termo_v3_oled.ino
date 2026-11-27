@@ -100,7 +100,9 @@ const unsigned long T_SILENCIO     = 300000; // /silenciar apaga el buzzer 5 min
 const int SERVO_US_BLOQUEADO    = 2278;   // ≈160°, el límite que se probó con servo_esp32.ino
 const int SERVO_US_DESBLOQUEADO = 500;    // 0°
 const int SERVO_DURACION_MS     = 300;    // duración de cada recorrido (acelera y frena suave)
-const bool SERVO_SOLTAR = true;           // true: deja de mandar pulsos al llegar (evita zumbido y picos de corriente)
+// Cerrada: el servo queda sujeto y corrige si alguien empuja la puerta (puede zumbar un poco).
+// Abierta: se suelta, no hace falta fuerza. Con false también se sostiene abierta.
+const bool SERVO_SOLTAR_ABIERTA = true;
 
 // Versión del formato JSON que se publica en Firebase. Subirla si se cambia o quita un campo (la app móvil la lee).
 const int ESQUEMA_DATOS = 2;
@@ -243,7 +245,7 @@ void actualizarServo() {
   if (t >= (unsigned long)SERVO_DURACION_MS) {
     cerradura.writeMicroseconds(servoHasta);
     servoMoviendo = false;
-    if (SERVO_SOLTAR) { delay(50); cerradura.detach(); }
+    if (SERVO_SOLTAR_ABIERTA && servoHasta == SERVO_US_DESBLOQUEADO) { delay(50); cerradura.detach(); }
     return;
   }
   float k = (1 - cos(PI * t / SERVO_DURACION_MS)) / 2;
@@ -548,8 +550,7 @@ void setup() {
   cerradura.attach(PIN_SERVO, 500, 2500);
   cerradura.writeMicroseconds(SERVO_US_BLOQUEADO);   // arranca bloqueada
   servoDesde = servoHasta = SERVO_US_BLOQUEADO;
-  delay(500);
-  if (SERVO_SOLTAR) cerradura.detach();
+  delay(500);   // queda sujeta: arranca cerrada
 
   if (BUZZER_ACTIVO) { pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, LOW); }
   else { buzzerPwm.attachPin(PIN_BUZZER, 2000, 10); buzzerPwm.writeScaled(0.0); }

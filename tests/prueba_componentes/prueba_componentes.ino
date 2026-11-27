@@ -8,7 +8,7 @@
     r  reed: muestra cada cambio durante 15 s (acerque y aleje el imán)
     v  ventilador: 3 s encendido          s  servo: abre y cierra
     p  puerta: el servo cierra (160°), abre (0°) y cierra; se verifica que el reed cambie
-    c  cerrar la puerta (160°)     x  abrir la puerta (0°). Al llegar suelta el servo para que no zumbe
+    c  cerrar la puerta (160°, queda sujeta)     x  abrir la puerta (0°, se suelta)
 
   Pines iguales a termo_v3_oled.ino.
 */
@@ -159,7 +159,7 @@ void loop() {
     case 'v': pruebaVentilador(); break;
     case 's': pruebaServo(); break;
     case 'p': pruebaPuerta(); break;
-    case 'c': servoA(SERVO_US_BLOQUEADO); delay(300); servo.detach(); Serial.println("Puerta CERRADA (160 grados, servo suelto)"); break;
+    case 'c': servoA(SERVO_US_BLOQUEADO); Serial.println("Puerta CERRADA (160 grados, servo sujeto)"); break;
     case 'x': servoA(SERVO_US_DESBLOQUEADO); delay(300); servo.detach(); Serial.println("Puerta ABIERTA (0 grados, servo suelto)"); break;
   }
 }

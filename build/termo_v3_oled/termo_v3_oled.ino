@@ -64,8 +64,8 @@ const bool SERVO_INVERTIDO = false;       // si la cerradura gira al lado contra
 const bool USAR_COMPENSACION = true;      // con ambiente caliente el ventilador arranca antes
 
 // Capacidad con el HC-SR04 de arriba (inclinado 30°). MEDIR la caja real vacía (columna dist_cm del CSV).
-const float DIST_VACIA = 25.0;   // cm que lee el sensor con la caja vacía
-const float DIST_LLENA = 5.0;    // cm cuando la carga llega al tope
+const float DIST_VACIA = 10.7;   // cm medidos con la caja vacía y cerrada (prueba del 27/11)
+const float DIST_LLENA = 4.0;    // PROVISIONAL: medir con la caja llena hasta el tope
 const int   OCUP_ALTA  = 90;     // % para avisar que la caja está casi llena
 
 // =====================================================================

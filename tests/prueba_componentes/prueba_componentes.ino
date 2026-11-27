@@ -10,7 +10,7 @@
     d  diagnóstico crudo del DHT11 (nivel del pin y flancos)
     u  HC-SR04: 5 lecturas de distancia
     f  RC522: verifica el chip y espera una tarjeta 10 s
-    v  ventilador: 3 s encendido          s  servo: abre y cierra
+    v  ventilador: 15 s encendido          s  servo: abre y cierra
     p  puerta: el servo cierra (160°), abre (0°) y cierra; se verifica que el reed cambie
     c  cerrar la puerta (148°, queda sujeta)     x  abrir la puerta (0°, se suelta)
 
@@ -101,10 +101,10 @@ void pruebaReed(unsigned long ms) {
 }
 
 void pruebaVentilador() {
-  digitalWrite(PIN_VENTILADOR, HIGH); Serial.println("Ventilador ENCENDIDO 3 s...");
-  delay(3000);
+  digitalWrite(PIN_VENTILADOR, HIGH); Serial.println("Ventilador ENCENDIDO 15 s...");
+  delay(15000);
   digitalWrite(PIN_VENTILADOR, LOW);  Serial.println("Ventilador APAGADO");
-  resultado("VENTILADOR", true, "GPIO 26 conmuto; confirme a la vista que giro 3 s y se detuvo");
+  resultado("VENTILADOR", true, "GPIO 26 conmuto; confirme a la vista que giro 15 s y se detuvo");
 }
 
 void pruebaServo() {

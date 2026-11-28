@@ -27,7 +27,8 @@ COMMANDS = [
 ]
 DESCRIPTION = (
     "Bot del termo inteligente para medicamentos. Avisa alarmas, accesos y retiros, "
-    "y permite consultar el estado, abrir la cerradura y cambiar el perfil de temperatura."
+    "y permite consultar el estado, abrir o bloquear la cerradura, controlar el ventilador, "
+    "localizar el termo, calibrar los sensores y cambiar el perfil de temperatura."
 )
 SHORT_DESCRIPTION = "Avisos y control del termo de medicamentos"
 

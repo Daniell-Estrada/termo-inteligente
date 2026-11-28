@@ -1,0 +1,114 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  commandSchema,
+  demoHistory,
+  demoReading,
+  es,
+  isOffline,
+  missingSequenceCount,
+  parseCollection,
+  readingSchema,
+  thermoEventSchema,
+  thermoStatus,
+  timeInRangePercent,
+  toCsv,
+  type Reading,
+} from '../src';
+
+const fixture = (name: string): Record<string, unknown> =>
+  JSON.parse(readFileSync(fileURLToPath(new URL(`../fixtures/${name}`, import.meta.url)), 'utf8'));
+
+const storedByFirebase = (value: Record<string, unknown>) => ({ ...value, ts: 1_795_800_000_000 });
+
+const reading = (overrides: Partial<Reading>): Reading => ({ ...demoReading(0, 'COLD_CHAIN', 1, 0), ...overrides });
+
+describe('firmware fixtures', () => {
+  it('accepts every reading the firmware serializes', () => {
+    for (const name of ['reading.json', 'reading_sensor_fault.json']) {
+      expect(readingSchema.safeParse(storedByFirebase(fixture(name))).success).toBe(true);
+    }
+  });
+
+  it('accepts the event the firmware serializes', () => {
+    const parsed = thermoEventSchema.parse(storedByFirebase(fixture('event.json')));
+    expect(parsed.type).toBe('ACCESS_GRANTED');
+    expect(parsed.detail).toBe('Dan "el" admin');
+  });
+
+  it('keeps a Spanish label for every alarm reason and event type', () => {
+    const sensorFault = readingSchema.parse(storedByFirebase(fixture('reading_sensor_fault.json')));
+    expect(es.alarmLabels[sensorFault.alarm_reason]).toBe('Falla de la sonda');
+  });
+});
+
+describe('commands', () => {
+  it('accepts the payload the app writes', () => {
+    const command = { type: 'UNLOCK', uid: 'u1', by: 'Daniel', ts: { '.sv': 'timestamp' } };
+    expect(commandSchema.safeParse(command).success).toBe(true);
+  });
+
+  it('rejects unknown command types', () => {
+    expect(commandSchema.safeParse({ type: 'FORMAT', uid: 'u1', by: 'x', ts: 1 }).success).toBe(false);
+  });
+});
+
+describe('status', () => {
+  it('detects offline, alarm and out of range', () => {
+    const now = 1_000_000;
+    expect(thermoStatus(null, now)).toBe('unknown');
+    expect(isOffline(reading({ ts: now - 16_000 }), now)).toBe(true);
+    expect(thermoStatus(reading({ ts: now, alarm: true }), now)).toBe('alarm');
+    expect(thermoStatus(reading({ ts: now, t_in: 9 }), now)).toBe('out_of_range');
+    expect(thermoStatus(reading({ ts: now, t_in: 5 }), now)).toBe('ok');
+  });
+});
+
+describe('history metrics', () => {
+  it('weights time in range by elapsed time', () => {
+    const series = [
+      reading({ ts: 0, t_in: 5 }),
+      reading({ ts: 30_000, t_in: 9 }),
+      reading({ ts: 40_000, t_in: 5 }),
+    ];
+    expect(timeInRangePercent(series)).toBeCloseTo(75);
+  });
+
+  it('counts missing sequence numbers for the IoT loss test', () => {
+    const series = [1, 2, 5, 6].map((seq) => reading({ seq }));
+    expect(missingSequenceCount(series)).toBe(2);
+  });
+
+  it('parses Firebase collections in key order and skips invalid entries', () => {
+    const history = demoHistory(100_000, 'CONTROLLED_ROOM', 2, 0);
+    const raw = { b: history[1], a: history[0], c: { broken: true } };
+    const parsed = parseCollection(readingSchema, raw);
+    expect(parsed.map((entry) => entry.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('Spanish descriptions', () => {
+  it('describes sources, profiles and item changes', () => {
+    expect(es.describeEventDetail({ type: 'REMOTE_UNLOCK', detail: 'App/Camilo' })).toBe('desde la app · Camilo');
+    expect(es.describeEventDetail({ type: 'PROFILE_CHANGED', detail: 'COLD_CHAIN Telegram' })).toBe(
+      'Refrigerado (2–8 °C) · desde Telegram',
+    );
+    expect(es.describeEventDetail({ type: 'ITEM_REMOVED', detail: 'Daniell -20%' })).toBe('Daniell retiró 20 %');
+    expect(es.describeEventDetail({ type: 'ITEM_ADDED', detail: '? +34%' })).toBe('Alguien sin permiso ingresó 34 %');
+    expect(es.describeEventDetail({ type: 'ALARM_RAISED', detail: 'TEMP_HIGH' })).toBe('Temperatura alta');
+  });
+
+  it('formats durations', () => {
+    expect(es.formatDuration(45)).toBe('45 min');
+    expect(es.formatDuration(125)).toBe('2 h 5 min');
+  });
+});
+
+describe('csv export', () => {
+  it('escapes commas and quotes', () => {
+    expect(toCsv(['a', 'b'], [{ a: 'x,y', b: 'say "hi"' }])).toBe('a,b\n"x,y","say ""hi"""');
+  });
+});

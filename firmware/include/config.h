@@ -41,7 +41,7 @@ constexpr bool SERVO_RELEASE_WHEN_UNLOCKED = true;
 constexpr uint16_t SERVO_NUDGE_US = 56;
 constexpr uint32_t SERVO_NUDGE_STEP_MS = 110;
 
-constexpr float EMPTY_BOX_DISTANCE_CM = 10.4f;
+constexpr float EMPTY_BOX_DISTANCE_CM = 16.8f;
 constexpr float FULL_BOX_DISTANCE_CM = 4.0f;
 constexpr uint32_t ULTRASONIC_TIMEOUT_US = 30000;
 

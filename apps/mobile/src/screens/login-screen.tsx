@@ -39,6 +39,7 @@ export function LoginScreen() {
         <TextInput
           style={styles.input}
           placeholder={l.email}
+          accessibilityLabel={l.email}
           placeholderTextColor={palette.textFaint}
           autoCapitalize="none"
           autoComplete="email"
@@ -49,6 +50,7 @@ export function LoginScreen() {
         <TextInput
           style={styles.input}
           placeholder={l.password}
+          accessibilityLabel={l.password}
           placeholderTextColor={palette.textFaint}
           secureTextEntry
           autoComplete="password"
@@ -56,11 +58,16 @@ export function LoginScreen() {
           onChangeText={setPassword}
           onSubmitEditing={submit}
         />
-        {error ? <Text style={styles.error}>{l.error}</Text> : null}
+        {error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {l.error}
+          </Text>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           style={styles.button}
           disabled={loading || !email || !password}
+          accessibilityState={{ disabled: loading || !email || !password, busy: loading }}
           onPress={submit}>
           {loading ? <ActivityIndicator color={palette.background} /> : <Text style={styles.buttonText}>{l.submit}</Text>}
         </Pressable>

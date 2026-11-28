@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   commandSchema,
+  confirmsCommand,
   demoHistory,
   demoReading,
   es,
@@ -17,6 +18,7 @@ import {
   timeInRangePercent,
   toCsv,
   type Reading,
+  type ThermoEvent,
 } from '../src';
 
 const fixture = (name: string): Record<string, unknown> =>
@@ -53,6 +55,24 @@ describe('commands', () => {
 
   it('rejects unknown command types', () => {
     expect(commandSchema.safeParse({ type: 'FORMAT', uid: 'u1', by: 'x', ts: 1 }).success).toBe(false);
+  });
+});
+
+describe('command confirmation', () => {
+  const event = (type: ThermoEvent['type'], detail: string, ts: number): ThermoEvent => ({ v: 3, ts, type, detail });
+
+  it('matches the event the firmware publishes after executing a command', () => {
+    expect(confirmsCommand(event('REMOTE_UNLOCK', 'App/Daniel', 10_000), 'UNLOCK', 9_000)).toBe(true);
+    expect(confirmsCommand(event('PROFILE_CHANGED', 'COLD_CHAIN App/Daniel', 10_000), 'USE_COLD_CHAIN', 9_000)).toBe(
+      true,
+    );
+    expect(
+      confirmsCommand(event('PROFILE_CHANGED', 'CONTROLLED_ROOM App/Daniel', 10_000), 'USE_COLD_CHAIN', 9_000),
+    ).toBe(false);
+  });
+
+  it('ignores events older than the command', () => {
+    expect(confirmsCommand(event('REMOTE_UNLOCK', 'Telegram', 1_000), 'UNLOCK', 60_000)).toBe(false);
   });
 });
 
@@ -104,6 +124,8 @@ describe('Spanish descriptions', () => {
   it('formats durations', () => {
     expect(es.formatDuration(45)).toBe('45 min');
     expect(es.formatDuration(125)).toBe('2 h 5 min');
+    expect(es.formatTimeAgo(3_000)).toBe('ahora');
+    expect(es.formatTimeAgo(5 * 60_000)).toBe('hace 5 min');
   });
 });
 

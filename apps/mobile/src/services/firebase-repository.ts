@@ -1,0 +1,98 @@
+import {
+  getReactNativePersistence,
+  initializeAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+  type Auth,
+} from '@firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  PATHS,
+  parseCollection,
+  readingSchema,
+  thermoEventSchema,
+  userPath,
+  userSchema,
+  type CommandType,
+  type Reading,
+  type ThermoEvent,
+  type WithId,
+} from '@thermo/contract';
+import { initializeApp, type FirebaseOptions } from 'firebase/app';
+import {
+  get,
+  getDatabase,
+  limitToLast,
+  onValue,
+  orderByKey,
+  push,
+  query,
+  ref,
+  serverTimestamp,
+  type Database,
+} from 'firebase/database';
+
+import type { Session, ThermoRepository, Unsubscribe } from './thermo-repository';
+
+export class FirebaseThermoRepository implements ThermoRepository {
+  readonly mode = 'firebase' as const;
+  private readonly auth: Auth;
+  private readonly database: Database;
+  private session: Session | null = null;
+
+  constructor(options: FirebaseOptions) {
+    const app = initializeApp(options);
+    this.auth = initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) });
+    this.database = getDatabase(app);
+  }
+
+  watchSession(listener: (session: Session | null) => void): Unsubscribe {
+    return onAuthStateChanged(this.auth, async (user) => {
+      if (!user) {
+        this.session = null;
+        listener(null);
+        return;
+      }
+      const snapshot = await get(ref(this.database, userPath(user.uid)));
+      const profile = userSchema.safeParse(snapshot.val());
+      this.session = { uid: user.uid, name: profile.success ? profile.data.name : (user.email ?? user.uid) };
+      listener(this.session);
+    });
+  }
+
+  async signIn(email: string, password: string): Promise<void> {
+    await signInWithEmailAndPassword(this.auth, email, password);
+  }
+
+  async signOut(): Promise<void> {
+    await signOut(this.auth);
+  }
+
+  watchCurrent(listener: (reading: Reading | null) => void): Unsubscribe {
+    return onValue(ref(this.database, PATHS.current), (snapshot) => {
+      const parsed = readingSchema.safeParse(snapshot.val());
+      listener(parsed.success ? parsed.data : null);
+    });
+  }
+
+  watchHistory(limit: number, listener: (readings: WithId<Reading>[]) => void): Unsubscribe {
+    const latest = query(ref(this.database, PATHS.history), orderByKey(), limitToLast(limit));
+    return onValue(latest, (snapshot) => listener(parseCollection(readingSchema, snapshot.val())));
+  }
+
+  watchEvents(limit: number, listener: (events: WithId<ThermoEvent>[]) => void): Unsubscribe {
+    const latest = query(ref(this.database, PATHS.events), orderByKey(), limitToLast(limit));
+    return onValue(latest, (snapshot) => listener(parseCollection(thermoEventSchema, snapshot.val())));
+  }
+
+  async sendCommand(type: CommandType): Promise<void> {
+    if (!this.session) throw new Error('not signed in');
+    await push(ref(this.database, PATHS.commands), {
+      type,
+      uid: this.session.uid,
+      by: this.session.name,
+      ts: serverTimestamp(),
+    });
+  }
+}

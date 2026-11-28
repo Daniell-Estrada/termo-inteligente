@@ -196,6 +196,17 @@ export function formatDuration(totalMinutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
+export function formatTimeAgo(elapsedMs: number): string {
+  const seconds = Math.max(0, Math.round(elapsedMs / 1000));
+  if (seconds < 10) return 'ahora';
+  if (seconds < 60) return `hace ${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `hace ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `hace ${hours} h`;
+  return `hace ${Math.round(hours / 24)} d`;
+}
+
 export function formatCelsius(value: number | null, decimals = 1): string {
   return value === null ? '--' : `${value.toFixed(decimals)} °C`;
 }

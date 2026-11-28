@@ -1,9 +1,26 @@
 import type { z } from 'zod';
 
-import type { Reading, WithId } from './schema';
+import type { CommandType, Reading, ThermoEvent, WithId } from './schema';
 
 export const OFFLINE_AFTER_MS = 15_000;
 export const COMMAND_CONFIRMATION_TIMEOUT_MS = 15_000;
+export const CLOCK_SKEW_TOLERANCE_MS = 5_000;
+
+const CONFIRMING_EVENT: Record<CommandType, { type: ThermoEvent['type']; detailPrefix: string }> = {
+  UNLOCK: { type: 'REMOTE_UNLOCK', detailPrefix: '' },
+  SILENCE: { type: 'BUZZER_SILENCED', detailPrefix: '' },
+  USE_COLD_CHAIN: { type: 'PROFILE_CHANGED', detailPrefix: 'COLD_CHAIN' },
+  USE_CONTROLLED_ROOM: { type: 'PROFILE_CHANGED', detailPrefix: 'CONTROLLED_ROOM' },
+};
+
+export function confirmsCommand(event: ThermoEvent, command: CommandType, sentAtMs: number): boolean {
+  const expected = CONFIRMING_EVENT[command];
+  return (
+    event.type === expected.type &&
+    event.detail.startsWith(expected.detailPrefix) &&
+    event.ts >= sentAtMs - CLOCK_SKEW_TOLERANCE_MS
+  );
+}
 
 export type ThermoStatus = 'ok' | 'alarm' | 'out_of_range' | 'offline' | 'unknown';
 

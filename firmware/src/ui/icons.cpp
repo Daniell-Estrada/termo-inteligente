@@ -50,6 +50,20 @@ void lock(Adafruit_GFX& g, int16_t x, int16_t y, bool open) {
   g.fillRect(x + 5, y + 8, 2, 3, OFF);
 }
 
+void padlock(Adafruit_GFX& g, int16_t cx, int16_t bodyTop, int16_t shackleLift) {
+  constexpr int16_t BODY_W = 24, BODY_H = 16, SHACKLE_R = 7;
+  const int16_t archY = bodyTop - shackleLift;
+  g.drawCircleHelper(cx, archY, SHACKLE_R, 1 | 2, ON);
+  g.drawCircleHelper(cx, archY, SHACKLE_R - 1, 1 | 2, ON);
+  for (int16_t x : {static_cast<int16_t>(cx - SHACKLE_R), static_cast<int16_t>(cx - SHACKLE_R + 1),
+                    static_cast<int16_t>(cx + SHACKLE_R - 1), static_cast<int16_t>(cx + SHACKLE_R)}) {
+    g.drawFastVLine(x, archY, shackleLift + 1, ON);
+  }
+  g.fillRoundRect(cx - BODY_W / 2, bodyTop, BODY_W, BODY_H, 3, ON);
+  g.fillCircle(cx, bodyTop + 6, 2, OFF);
+  g.fillRect(cx - 1, bodyTop + 6, 2, 5, OFF);
+}
+
 void thermometer(Adafruit_GFX& g, int16_t x, int16_t y, int16_t height, float fillFraction, float bandLow,
                  float bandHigh) {
   const int16_t tube = height - 8;

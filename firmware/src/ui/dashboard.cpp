@@ -30,6 +30,8 @@ constexpr uint32_t BLINK_MS = 400;
 constexpr float RAD_PER_FRAME = 0.45f;
 constexpr size_t LINE = 48;
 constexpr size_t TEMPERATURE_TEXT = 12;
+constexpr int16_t PADLOCK_TOP = 26;
+constexpr int16_t PADLOCK_LIFT = 5;
 
 bool blinkOn(uint32_t nowMs) { return (nowMs / BLINK_MS) % 2 == 0; }
 
@@ -145,15 +147,7 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
   char line[LINE];
   switch (overlay_) {
     case Overlay::AccessGranted: {
-      const int16_t lift = static_cast<int16_t>(8 * progress);
-      g.fillRoundRect(48, 22, 32, 22, 4, ON);
-      g.drawCircleHelper(64, 22 - lift, 11, 1 | 2, ON);
-      g.drawCircleHelper(64, 22 - lift, 10, 1 | 2, ON);
-      g.drawFastVLine(53, 22 - lift, lift + 1, ON);
-      g.drawFastVLine(54, 22 - lift, lift + 1, ON);
-      if (progress >= 1.0f) g.drawFastVLine(75, 14, 8, OFF);
-      g.fillCircle(64, 31, 3, OFF);
-      g.fillRect(63, 31, 3, 7, OFF);
+      icons::padlock(g, 64, PADLOCK_TOP, static_cast<int16_t>(PADLOCK_LIFT * progress));
       std::snprintf(line, sizeof(line), s::WELCOME_FORMAT, overlayDetail_);
       printCentered(0, 1, s::ACCESS_GRANTED);
       printCentered(48, 1, line);
@@ -211,16 +205,7 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
       break;
     }
     case Overlay::LockedBy: {
-      const int16_t drop = static_cast<int16_t>(8 * (1.0f - progress));
-      g.fillRoundRect(48, 26, 32, 22, 4, ON);
-      g.drawCircleHelper(64, 26 - drop, 11, 1 | 2, ON);
-      g.drawCircleHelper(64, 26 - drop, 10, 1 | 2, ON);
-      g.drawFastVLine(53, 26 - drop, drop + 1, ON);
-      g.drawFastVLine(54, 26 - drop, drop + 1, ON);
-      g.drawFastVLine(74, 26 - drop, drop + 1, ON);
-      g.drawFastVLine(75, 26 - drop, drop + 1, ON);
-      g.fillCircle(64, 35, 3, OFF);
-      g.fillRect(63, 35, 3, 7, OFF);
+      icons::padlock(g, 64, PADLOCK_TOP, static_cast<int16_t>(PADLOCK_LIFT * (1.0f - progress)));
       std::snprintf(line, sizeof(line), s::LOCKED_BY_FORMAT, overlayDetail_);
       printCentered(0, 1, s::LOCKED_BY_TITLE);
       printCentered(54, 1, line);

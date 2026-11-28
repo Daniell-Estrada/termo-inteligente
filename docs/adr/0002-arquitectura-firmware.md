@@ -29,6 +29,6 @@ El firmware v3 era un solo `.ino` de 760 líneas con unas 50 variables globales,
 
 ## Consecuencias
 
-- 65 pruebas cubren control, alarmas, cerradura, filtros, ocupación, trazabilidad, sonido, estadísticas, JSON y parser de comandos.
+- 77 pruebas cubren control, alarmas, cerradura, filtros, ocupación, trazabilidad, sonido, estadísticas, JSON y parser de comandos.
 - La placa solo es necesaria para validar el hardware.
 - El firmware ocupa ~62 % del flash con la tabla de particiones `min_spiffs` (no se usa SPIFFS).

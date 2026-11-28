@@ -43,3 +43,21 @@ Al terminar muestra un resumen:
 python3 -m unittest tools.serial_logger.test_parsing
 uvx ruff check tools
 ```
+
+## Prueba de punta a punta (`tools/e2e`)
+
+Recorre el sistema real: estado en vivo del ESP32, reglas de seguridad de Firebase, los comandos de la app (silenciar, perfiles, abrir), las tarjetas por el puerto serie y el historial. Necesita un usuario autorizado de Firebase y la placa conectada por USB.
+
+```bash
+E2E_EMAIL=usuario@correo.com E2E_PASSWORD=clave python3 -m tools.e2e
+```
+
+La prueba mueve la cerradura: abre y vuelve a cerrar la puerta. No la corra mientras el registrador serie esté abierto, porque ambos usan el mismo puerto.
+
+## Bot de Telegram (`tools/configure_telegram_bot.py`)
+
+Registra el menú de comandos y las descripciones del bot a partir del token de `firmware/include/secrets.h`. Se vuelve a correr cuando cambian los comandos.
+
+## Íconos de la app (`tools/generate_app_icons.py`)
+
+Dibuja el ícono de la cápsula, el ícono adaptable de Android, la pantalla de carga y los íconos de las pestañas dentro de `apps/mobile/assets/images`.

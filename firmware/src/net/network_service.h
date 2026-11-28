@@ -14,7 +14,7 @@ struct NetworkTiming {
   uint32_t historyPeriodMs;
   uint32_t telegramPollPeriodMs;
   uint32_t appCommandPollPeriodMs;
-  uint32_t wifiRetryPeriodMs;
+  uint32_t wifiRestartAfterMs;
   uint32_t idleMs;
 };
 
@@ -55,7 +55,7 @@ class NetworkService {
   AppCommandChannel& appCommands_;
   bool wasConnected_ = false;
   bool scanReported_ = false;
-  uint32_t lastWifiAttemptMs_ = 0;
+  uint32_t disconnectedSinceMs_ = 0;
   uint32_t lastCurrentMs_ = 0;
   uint32_t lastHistoryMs_ = 0;
   uint32_t lastTelegramPollMs_ = 0;

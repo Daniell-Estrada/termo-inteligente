@@ -41,16 +41,16 @@ Antes de compilar, copie `include/secrets.example.h` como `include/secrets.h` y 
 | Reed KY-021 (tapa) | S / − | GPIO 27 / GND | Pull-up interno |
 | RC522 | SDA, SCK, MOSI, MISO, RST | 5, 13, 23, 19, 17 | Solo 3,3 V |
 | OLED SSD1306 0,96" | SDA / SCL | GPIO 21 / GPIO 22 | 3,3 V, dirección 0x3C, I2C a 400 kHz |
-| Buzzer | + / − | GPIO 25 / GND | Se maneja con tonos PWM |
+| Buzzer | + / − | GPIO 25 / GND | Tonos PWM por la API nativa de LEDC, canal 6 (el servo usa otros) |
 | Ventilador | por transistor | GPIO 26 | Diodo 1N4007 en paralelo |
-| Servo SG90 | señal | GPIO 18 | Adaptador de 5–6 V; GND común. 0° = abierta, 150° = cerrada |
+| Servo SG90 | señal | GPIO 18 | Adaptador de 5 a 6 V; GND común. 0° = abierta, 150° = cerrada |
 
 ## Perfiles de temperatura
 
 | Perfil | Rango seguro | Ventilador | Para qué |
 |---|---|---|---|
-| `CONTROLLED_ROOM` (por defecto) | 15–25 °C | Enciende a 22 °C, apaga a 20 °C (21,5 °C si afuera hace más de 28 °C) | Medicamentos "consérvese por debajo de 25 °C". Es lo que el prototipo logra con el gel y el ventilador |
-| `COLD_CHAIN` | 2–8 °C | Enciende a 6 °C, apaga a 4 °C (5,5 °C con calor exterior) | Vacunas e insulina. Necesita más capacidad de frío que la del prototipo |
+| `CONTROLLED_ROOM` (por defecto) | 15 a 25 °C | Enciende a 22 °C, apaga a 20 °C (21,5 °C si afuera hace más de 28 °C) | Medicamentos "consérvese por debajo de 25 °C". Es lo que el prototipo logra con el gel y el ventilador |
+| `COLD_CHAIN` | 2 a 8 °C | Enciende a 6 °C, apaga a 4 °C (5,5 °C con calor exterior) | Vacunas e insulina. Necesita más capacidad de frío que la del prototipo |
 
 El perfil se cambia sin volver a cargar el firmware y queda guardado en la memoria del ESP32:
 
@@ -79,7 +79,7 @@ Al cambiarlo se reinician el pre-enfriamiento y las estadísticas (MKT, % en ran
 - **DHT11:** compensación del ventilador cuando hace calor afuera, punto de rocío y alarma **CALOR EXTERIOR** si pasa de 35 °C (se apaga por debajo de 33 °C). Tiene su propio sonido: dos tonos cada 3 s.
 - **HC-SR04 + RC522:** al cerrar la tapa compara la ocupación con la de antes de abrir. Si cambió 10 % o más, registra quién retiró o ingresó medicamento.
 - **Servo:** movimiento suave sin bloquear el programa. Queda sujeto con la puerta cerrada (150°). Hace un pequeño "no" (hacia el tope, sin destrabar) cuando la tarjeta es denegada.
-- **Ventilador:** control con histéresis de 4 a 6 °C. Un pulso de prueba al arrancar.
+- **Ventilador:** control con histéresis según el perfil (de 20 a 22 °C en ambiente controlado, de 4 a 6 °C en refrigerado). Un pulso de prueba al arrancar.
 
 ## Consola serie (115200)
 

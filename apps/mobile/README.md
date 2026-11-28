@@ -27,6 +27,18 @@ Sin configuración, la app arranca en **modo demostración**, con datos simulado
 
 Para conectarla al termo real, copie `.env.example` como `.env` y llene los datos del proyecto de Firebase. Las credenciales vienen de la consola: configuración del proyecto, app web. Cada usuario que vaya a usar la app tiene que existir en Firebase Authentication y tener su nombre en `/users/<uid>/name`, porque las reglas de la base de datos lo exigen.
 
+## Instalar la app en el teléfono (APK)
+
+La compilación local necesita el SDK de Android (`ANDROID_HOME`) y JDK 17.
+
+```bash
+npx expo prebuild -p android
+npm run build:apk
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+```
+
+El APK no depende de Metro ni del computador. Las variables de `.env` se incrustan al compilar, así que hay que volver a compilar si cambian.
+
 ## Estructura
 
 | Carpeta | Contenido |
@@ -38,7 +50,7 @@ Para conectarla al termo real, copie `.env.example` como `.env` y llene los dato
 | `src/services/` | `ThermoRepository` (interfaz), con una implementación de Firebase y otra demo |
 | `src/theme/` | Colores, tipografía, espaciado, tiempos de animación y geometría de los arcos |
 
-Los modelos y todos los textos en español vienen de `@thermo/contract`, el mismo paquete que usará la web.
+Los modelos y todos los textos en español vienen de `@thermo/contract`, el paquete compartido del contrato de datos.
 
 ## Calidad
 

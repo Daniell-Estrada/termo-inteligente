@@ -1,6 +1,6 @@
 # Contrato de datos del termo inteligente (esquema v3)
 
-Este documento describe lo que el ESP32 escribe y lee en Firebase Realtime Database. Firmware, página web y app móvil usan las mismas rutas y los mismos nombres de campo.
+Este documento describe lo que el ESP32 escribe y lee en Firebase Realtime Database. Firmware y app móvil usan las mismas rutas y los mismos nombres de campo.
 
 - **Firmware:** la fuente de verdad está en `firmware/lib/thermo_core/src/contract.h` y `json_serializer.cpp`.
 - **Web y app:** las mismas definiciones viven en `packages/contract`.
@@ -50,7 +50,7 @@ Todas las claves, rutas y códigos están en inglés. Los textos que ve el usuar
 | `eta_min` | entero o `null` | min | Estando en rango, tiempo estimado hasta salir del rango |
 | `eta_safe_min` | entero o `null` | min | Estando fuera de rango, tiempo estimado hasta entrar |
 | `in_range_pct` | decimal | % | Porcentaje del tiempo con la temperatura dentro del rango del perfil activo |
-| `profile` | texto | | Perfil activo: `COLD_CHAIN` (refrigerado, 2–8 °C) o `CONTROLLED_ROOM` (ambiente controlado, 15–25 °C) |
+| `profile` | texto | | Perfil activo: `COLD_CHAIN` (refrigerado, 2 a 8 °C) o `CONTROLLED_ROOM` (ambiente controlado, 15 a 25 °C) |
 | `safe_min`, `safe_max` | decimal | °C | Límites del rango seguro del perfil activo |
 | `uptime` | entero | s | Tiempo desde el último reinicio del ESP32 |
 
@@ -85,9 +85,9 @@ Ejemplo (generado por las pruebas del firmware):
 | `DOOR_OPENED` | usuario que desbloqueó | Tapa abierta con permiso |
 | `DOOR_FORCED` | vacío | Tapa abierta sin permiso |
 | `DOOR_CLOSED` | vacío | Tapa cerrada |
-| `LOCKED` | vacío | La cerradura volvió a bloquearse |
+| `LOCKED` | titular de la tarjeta que la cerró, o vacío si se bloqueó sola | La cerradura volvió a bloquearse |
 | `ALARM_RAISED` | código de `alarm_reason` | La alarma se mantuvo 3 s |
-| `ALARM_CLEARED` | código de la alarma que terminó | Volvió a la normalidad. Las alarmas de temperatura interior tienen histéresis de 0,5 °C: con el perfil 15–25 °C, `TEMP_HIGH` se apaga en 24,5 °C y `TEMP_LOW` en 15,5 °C |
+| `ALARM_CLEARED` | código de la alarma que terminó | Volvió a la normalidad. Las alarmas de temperatura interior tienen histéresis de 0,5 °C: con el perfil de 15 a 25 °C, `TEMP_HIGH` se apaga en 24,5 °C y `TEMP_LOW` en 15,5 °C |
 | `SAFE_RANGE_REACHED` | vacío | Primera vez que entra al rango tras encender o tras cambiar de perfil |
 | `PROFILE_CHANGED` | `<perfil> <origen>`, por ejemplo `COLD_CHAIN Telegram` | Se cambió el perfil de temperatura |
 | `CAPACITY_HIGH` | porcentaje, por ejemplo `92%` | Ocupación ≥ 90 % |
@@ -108,7 +108,13 @@ En `ITEM_REMOVED` e `ITEM_ADDED` el usuario es `?` si la tapa se abrió sin perm
 
 El ESP32 ejecuta cada comando, lo borra y publica el evento correspondiente con `App/<by>` como origen: `REMOTE_UNLOCK`, `BUZZER_SILENCED` o `PROFILE_CHANGED`. La app sabe que su orden se cumplió cuando ve ese evento.
 
-## Notas para la app móvil y la web
+## Campos nulos
+
+Firebase no guarda las claves con valor `null`. Un campo que el firmware publica como `null` (por ejemplo `t_in` cuando falla la sonda) llega a los clientes como **ausente**, y los clientes deben tratar "ausente" igual que `null`. El esquema de `@thermo/contract` ya lo hace con `default(null)`.
+
+El campo `seq` vuelve a empezar en 1 en cada reinicio del ESP32. Para contar lecturas perdidas hay que ordenar por `ts` y tratar una bajada de `seq` como un tramo nuevo, no como pérdida.
+
+## Notas para la app móvil
 
 - **Lectura:** escuchar `/thermo/current` en tiempo real con el SDK de Firebase. No hace falta consultar periódicamente.
 - **Acceso:** las reglas solo permiten leer a usuarios autenticados que estén en `/users`. El ESP32 escribe con el secreto de la base de datos.

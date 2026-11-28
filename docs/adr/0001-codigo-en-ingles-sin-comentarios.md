@@ -4,7 +4,7 @@
 
 ## Contexto
 
-El proyecto lo mantienen tres personas y tiene tres clientes (firmware, web y app) que comparten un contrato de datos. Mezclar idiomas en identificadores, claves JSON y rutas hace que el contrato sea difícil de mantener. Además, los comentarios del firmware v3 se desactualizaban: el cierre del servo decía 160° cuando el valor real era 148°.
+El proyecto lo mantienen tres personas y tiene dos clientes (firmware y app móvil) que comparten un contrato de datos. Mezclar idiomas en identificadores, claves JSON y rutas hace que el contrato sea difícil de mantener. Además, los comentarios del firmware v3 se desactualizaban: el cierre del servo decía 160° cuando el valor real era 148°.
 
 ## Decisión
 
@@ -18,6 +18,7 @@ El proyecto lo mantienen tres personas y tiene tres clientes (firmware, web y ap
   - Pruebas que muestran el comportamiento esperado.
 - **Lo que ve el usuario va en español,** solo desde catálogos:
   - Firmware: `firmware/src/ui/strings_es.h`.
+  - Herramientas: el `text_es.py` de cada una.
   - Web y app: `packages/contract/src/i18n/es.ts`.
 - **El "por qué"** de cada decisión vive en estos ADR y en `docs/`.
 

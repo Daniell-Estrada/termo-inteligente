@@ -71,7 +71,7 @@ net::AppCommandChannel appCommands(firebase, logQueue);
 net::NetworkService network({secrets::WIFI_SSID, secrets::WIFI_PASSWORD},
                             {config::FIREBASE_CURRENT_PERIOD_MS, config::FIREBASE_HISTORY_PERIOD_MS,
                              config::TELEGRAM_POLL_PERIOD_MS, config::APP_COMMAND_POLL_PERIOD_MS,
-                             config::WIFI_RETRY_PERIOD_MS, config::NETWORK_TASK_IDLE_MS},
+                             config::WIFI_RESTART_AFTER_MS, config::NETWORK_TASK_IDLE_MS},
                             sharedState, networkStatus, eventQueue, commandQueue, logQueue, firebase, telegram,
                             appCommands);
 

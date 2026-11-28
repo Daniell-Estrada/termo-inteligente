@@ -12,7 +12,7 @@ constexpr size_t COMMAND_BATCH = 4;
 constexpr uint32_t EVENT_RETRY_MS = 2000;
 constexpr uint32_t HEALTH_LOG_PERIOD_MS = 30000;
 constexpr uint32_t CONNECTION_RESET_AFTER_FAILURES = 3;
-constexpr uint32_t FORCED_RECONNECT_AFTER_MS = 180000;
+constexpr uint32_t FORCED_RECONNECT_AFTER_MS = 90000;
 }
 
 NetworkService::NetworkService(const WifiCredentials& wifi, const NetworkTiming& timing, SharedState& state,
@@ -78,12 +78,16 @@ bool NetworkService::ensureWifi(uint32_t nowMs) {
     wasConnected_ = true;
     return true;
   }
-  if (wasConnected_) log_.printf("wifi lost, retrying");
+  if (wasConnected_) {
+    log_.printf("wifi lost, waiting for the driver to reconnect");
+    disconnectedSinceMs_ = nowMs;
+  }
   wasConnected_ = false;
-  if (nowMs - lastWifiAttemptMs_ > timing_.wifiRetryPeriodMs) {
-    lastWifiAttemptMs_ = nowMs;
+  if (nowMs - disconnectedSinceMs_ > timing_.wifiRestartAfterMs) {
+    disconnectedSinceMs_ = nowMs;
     if (!scanReported_) reportWifiScan();
-    WiFi.disconnect();
+    log_.printf("wifi still down, restarting the connection");
+    WiFi.disconnect(true);
     WiFi.begin(wifi_.ssid, wifi_.password);
   }
   return false;

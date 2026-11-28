@@ -98,6 +98,7 @@ constexpr const char* PROFILE_CONTROLLED_ROOM = "ambiente controlado (15 a 25 °
 constexpr const char* SOURCE_NAME = "Telegram";
 constexpr const char* ONLINE = "Termo en línea. Escriba /ayuda para ver los comandos.";
 constexpr const char* UNAUTHORIZED_FORMAT = "Este chat no está autorizado. Su chat ID es %s.";
+constexpr const char* STALE_COMMAND_REPLY = "Esa orden llegó con retraso y no se ejecutó. Envíela de nuevo si todavía la necesita.";
 constexpr const char* UNLOCK_REPLY = "Abriendo la cerradura. Tiene 10 s para abrir la tapa.";
 constexpr const char* SILENCE_REPLY = "Buzzer en silencio por 5 min. La alarma sigue en la pantalla.";
 constexpr const char* HELP =

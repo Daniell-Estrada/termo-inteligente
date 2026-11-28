@@ -60,6 +60,7 @@ constexpr uint32_t FIREBASE_CURRENT_PERIOD_MS = 5000;
 constexpr uint32_t FIREBASE_HISTORY_PERIOD_MS = 30000;
 constexpr uint32_t TELEGRAM_POLL_PERIOD_MS = 3000;
 constexpr uint32_t APP_COMMAND_POLL_PERIOD_MS = 3000;
+constexpr uint32_t COMMAND_MAX_AGE_MS = 60000;
 constexpr uint32_t WIFI_RESTART_AFTER_MS = 60000;
 constexpr uint16_t HTTP_TIMEOUT_MS = 5000;
 constexpr uint32_t NETWORK_TASK_STACK_BYTES = 16384;

@@ -2,7 +2,9 @@
 
 #include <cstdio>
 
+#include "clock.h"
 #include "command_parser.h"
+#include "config.h"
 #include "text.h"
 #include "ui/labels.h"
 #include "ui/strings_es.h"
@@ -51,6 +53,16 @@ bool TelegramChannel::handle(const telegramMessage& message, thermo::Command& co
     return false;
   }
   const String text = withoutBotSuffix(message.text);
+  const std::optional<uint64_t> sentAtMs =
+      message.date.length() > 0 ? std::optional<uint64_t>(strtoull(message.date.c_str(), nullptr, 10) * 1000ULL)
+                                : std::nullopt;
+  const bool changesState = text == t::COMMAND_UNLOCK || text == t::COMMAND_SILENCE ||
+                            text == t::COMMAND_COLD_CHAIN || text == t::COMMAND_CONTROLLED_ROOM;
+  if (changesState && !thermo::isFreshCommand(sentAtMs, epochNowMs(), config::COMMAND_MAX_AGE_MS)) {
+    bot_.sendMessage(chatId_, t::STALE_COMMAND_REPLY, "");
+    log_.printf("telegram: stale command %s ignored", text.c_str());
+    return false;
+  }
   if (text == t::COMMAND_STATUS) {
     char status[ui::TELEGRAM_MESSAGE_SIZE];
     ui::telegramStatus(state_.load(), status, sizeof(status));
@@ -102,6 +114,7 @@ AppCommandChannel::AppCommandChannel(FirebaseClient& firebase, LogQueue& log) : 
 bool AppCommandChannel::enabled() const { return firebase_.configured(); }
 
 size_t AppCommandChannel::poll(thermo::Command* output, size_t capacity) {
+  if (!epochNowMs()) return 0;
   String body;
   if (!firebase_.get(thermo::paths::COMMANDS, PENDING_COMMANDS_QUERY, body)) return 0;
   thermo::PendingCommand pending[thermo::MAX_PENDING_COMMANDS];
@@ -112,6 +125,11 @@ size_t AppCommandChannel::poll(thermo::Command* output, size_t capacity) {
     std::snprintf(path, sizeof(path), "%s/%.*s", thermo::paths::COMMANDS, static_cast<int>(thermo::COMMAND_ID_SIZE - 1),
                   pending[i].id);
     firebase_.remove(path);
+    if (!thermo::isFreshCommand(pending[i].issuedAtMs, epochNowMs(), config::COMMAND_MAX_AGE_MS)) {
+      log_.printf("app command %s discarded: older than %lu s", pending[i].id,
+                  static_cast<unsigned long>(config::COMMAND_MAX_AGE_MS / 1000));
+      continue;
+    }
     if (!pending[i].command) {
       log_.printf("app command %s discarded: invalid payload", pending[i].id);
       continue;

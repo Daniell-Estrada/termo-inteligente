@@ -10,6 +10,8 @@ namespace net {
 namespace {
 constexpr size_t COMMAND_BATCH = 4;
 constexpr uint32_t EVENT_RETRY_MS = 2000;
+constexpr const char* NTP_PRIMARY = "pool.ntp.org";
+constexpr const char* NTP_SECONDARY = "time.google.com";
 constexpr uint32_t HEALTH_LOG_PERIOD_MS = 30000;
 constexpr uint32_t CONNECTION_RESET_AFTER_FAILURES = 3;
 constexpr uint32_t FORCED_RECONNECT_AFTER_MS = 90000;
@@ -51,6 +53,7 @@ void NetworkService::run() {
       },
       ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.begin(wifi_.ssid, wifi_.password);
+  configTime(0, 0, NTP_PRIMARY, NTP_SECONDARY);
   firebase_.begin();
   telegram_.begin();
   if (!telegram_.enabled()) log_.printf("telegram disabled: TELEGRAM_BOT_TOKEN is empty");
@@ -96,8 +99,9 @@ bool NetworkService::ensureWifi(uint32_t nowMs) {
 void NetworkService::reportHealth(uint32_t nowMs) {
   if (nowMs - lastHealthMs_ < HEALTH_LOG_PERIOD_MS) return;
   lastHealthMs_ = nowMs;
-  log_.printf("net rssi %d heap free %u min %u, firebase failures %u, last ok %lu s ago", WiFi.RSSI(),
+  log_.printf("net rssi %d heap free %u min %u block %u, firebase failures %u, last ok %lu s ago", WiFi.RSSI(),
               static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMinFreeHeap()),
+              static_cast<unsigned>(ESP.getMaxAllocHeap()),
               static_cast<unsigned>(firebase_.consecutiveFailures()),
               static_cast<unsigned long>((nowMs - firebase_.lastSuccessMs()) / 1000));
 }

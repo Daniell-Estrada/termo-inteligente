@@ -155,10 +155,10 @@ def send_command(
     return http("POST", path_url(context, "thermo/commands", context.id_token), body)[0]
 
 
-def check_device_publishing(context: Context, report: Report) -> None:
+def check_device_publishing(context: Context, report: Report) -> bool:
     current = admin_get(context, "thermo/current")
     age = time.time() - current["ts"] / 1000 if isinstance(current, dict) else 999
-    report.check(age < OFFLINE_AFTER_S, text.CURRENT_FRESH.format(age=age))
+    online = report.check(age < OFFLINE_AFTER_S, text.CURRENT_FRESH.format(age=age))
     missing = (
         sorted(READING_FIELDS - set(current)) if isinstance(current, dict) else ["todo"]
     )
@@ -168,6 +168,7 @@ def check_device_publishing(context: Context, report: Report) -> None:
             missing=", ".join(missing) or "sin campos faltantes"
         ),
     )
+    return online
 
 
 def check_security(context: Context, report: Report) -> None:
@@ -274,17 +275,25 @@ def main() -> int:
     context = Context(database_url, secret, api_key, id_token, uid, name)
     report = Report()
     print(text.TITLE)
-    check_device_publishing(context, report)
+    online = check_device_publishing(context, report)
     check_security(context, report)
-    check_command(context, report, "SILENCE", "BUZZER_SILENCED", f"App/{name}")
-    check_profile_round_trip(context, report)
-    check_cards(context, report)
-    check_command(context, report, "UNLOCK", "REMOTE_UNLOCK", f"App/{name}")
-    time.sleep(DOOR_SETTLE_S)
-    with serial.Serial(SERIAL_PORT, 115200, timeout=0.2) as port:
-        port.write(f"{AUTHORIZED_CARD}\n".encode())
-    time.sleep(2)
-    check_history(context, report)
+    if not online:
+        print(text.DEVICE_OFFLINE)
+    else:
+        check_command(context, report, "SILENCE", "BUZZER_SILENCED", f"App/{name}")
+        check_profile_round_trip(context, report)
+        check_cards(context, report)
+        check_command(context, report, "UNLOCK", "REMOTE_UNLOCK", f"App/{name}")
+        time.sleep(DOOR_SETTLE_S)
+        current = admin_get(context, "thermo/current")
+        if isinstance(current, dict) and not current.get("locked", True):
+            with serial.Serial() as port:
+                port.port = SERIAL_PORT
+                port.baudrate = 115200
+                port.open()
+                port.write(f"{AUTHORIZED_CARD}\n".encode())
+            time.sleep(2)
+        check_history(context, report)
     print(text.SUMMARY.format(passed=sum(report.results), total=len(report.results)))
     return 0 if all(report.results) else 1
 

@@ -18,4 +18,7 @@ COMMAND_TIMEOUT = "{command}: el termo no confirmó en {timeout} s"
 PROFILE_APPLIED = "El estado en vivo refleja el perfil {profile}"
 CARD_EVENT = "Tarjeta {uid}: evento {event}"
 CARD_TIMEOUT = "Tarjeta {uid}: no llegó {event}"
+DEVICE_OFFLINE = (
+    "El termo está fuera de línea: se omiten las pruebas que pasan por la placa."
+)
 HISTORY_SEQUENCE = "El historial avanza: {count} lecturas recientes, {missing} perdidas"

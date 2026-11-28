@@ -30,6 +30,23 @@ void test_parses_profile_commands() {
   TEST_ASSERT_EQUAL_STRING("USE_CONTROLLED_ROOM", thermo::commandTypeCode(CommandType::UseControlledRoom));
 }
 
+void test_reads_server_timestamp() {
+  const char* json = "{\"a\":{\"type\":\"UNLOCK\",\"by\":\"x\",\"ts\":1795841581000}}";
+  PendingCommand pending[thermo::MAX_PENDING_COMMANDS];
+  thermo::parsePendingCommands(json, pending, thermo::MAX_PENDING_COMMANDS);
+  TEST_ASSERT_TRUE(pending[0].issuedAtMs.has_value());
+  TEST_ASSERT_TRUE(*pending[0].issuedAtMs == 1795841581000ULL);
+}
+
+void test_only_recent_commands_are_fresh() {
+  const uint64_t now = 1795841581000ULL;
+  TEST_ASSERT_TRUE(thermo::isFreshCommand(now - 5000, now, 60000));
+  TEST_ASSERT_TRUE(thermo::isFreshCommand(now + 2000, now, 60000));
+  TEST_ASSERT_FALSE(thermo::isFreshCommand(now - 20 * 60000ULL, now, 60000));
+  TEST_ASSERT_FALSE(thermo::isFreshCommand(std::nullopt, now, 60000));
+  TEST_ASSERT_FALSE(thermo::isFreshCommand(now, std::nullopt, 60000));
+}
+
 void test_invalid_command_keeps_id_for_cleanup() {
   const char* json = "{\"-Bad\":{\"type\":\"FORMAT_DISK\",\"by\":\"x\"}}";
   PendingCommand pending[thermo::MAX_PENDING_COMMANDS];
@@ -56,6 +73,8 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parses_valid_commands_in_order);
   RUN_TEST(test_parses_profile_commands);
+  RUN_TEST(test_reads_server_timestamp);
+  RUN_TEST(test_only_recent_commands_are_fresh);
   RUN_TEST(test_invalid_command_keeps_id_for_cleanup);
   RUN_TEST(test_null_or_garbage_yields_nothing);
   RUN_TEST(test_respects_capacity);

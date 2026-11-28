@@ -26,7 +26,7 @@ constexpr const char* ACCESS_DENIED = "Acceso DENEGADO";
 constexpr const char* REMOTE_UNLOCK = "Acceso remoto";
 constexpr const char* BUZZER_SILENCED = "Buzzer silenciado";
 constexpr const char* SPLASH_TITLE = "TERMO";
-constexpr const char* SPLASH_SUBTITLE = "Cadena de frio 2-8 C";
+constexpr const char* SPLASH_SUBTITLE = "Medicamentos seguros";
 constexpr const char* SELF_TEST_TITLE = "Autodiagnostico";
 constexpr const char* SELF_TEST_OK = "OK";
 constexpr const char* SELF_TEST_FAIL = "--";
@@ -40,7 +40,7 @@ constexpr const char* PART_DISPLAY = "Pantalla OLED";
 constexpr const char* PART_FAN = "Ventilador";
 constexpr const char* PART_SERVO = "Cerradura";
 constexpr const char* PART_BUZZER = "Buzzer";
-constexpr const char* PAGE_INSIDE = "Interior";
+constexpr const char* PAGE_INSIDE_FORMAT = "Interior %.0f-%.0fC";
 constexpr const char* PAGE_TREND = "Tendencia 10 min";
 constexpr const char* PAGE_AMBIENT = "Ambiente";
 constexpr const char* PAGE_QUALITY = "Calidad";
@@ -81,15 +81,18 @@ constexpr const char* LID_CLOSE_HINT = "Cierre pronto";
 constexpr const char* UNLOCK_TITLE = "Desbloqueado";
 constexpr const char* UNLOCK_SECONDS_FORMAT = "%lu s";
 constexpr const char* PRECOOLING_TITLE = "Enfriando";
-constexpr const char* PRECOOLING_ETA_FORMAT = "Llega a 8 C en ~%lu min";
+constexpr const char* PRECOOLING_ETA_FORMAT = "Llega a %.0f C en ~%lu min";
 constexpr const char* PRECOOLING_WAIT = "Calculando tiempo...";
 constexpr const char* SAFE_RANGE_TITLE = "En rango!";
-constexpr const char* SAFE_RANGE_HINT = "2 - 8 C alcanzado";
+constexpr const char* SAFE_RANGE_HINT_FORMAT = "%.0f - %.0f C alcanzado";
 constexpr const char* ITEM_REMOVED_TITLE = "Retiro";
 constexpr const char* ITEM_ADDED_TITLE = "Ingreso";
 constexpr const char* SILENCED_TITLE = "Silencio 5 min";
 constexpr const char* LOCKED_BY_TITLE = "Cerrado";
 constexpr const char* LOCKED_BY_FORMAT = "por %s";
+constexpr const char* PROFILE_TITLE = "Perfil";
+constexpr const char* PROFILE_COLD_CHAIN = "Refrigerado 2-8 C";
+constexpr const char* PROFILE_CONTROLLED_ROOM = "Ambiente 15-25 C";
 }
 
 namespace alarm {
@@ -99,25 +102,34 @@ constexpr const char* TEMP_HIGH = "TEMP ALTA";
 constexpr const char* TEMP_LOW = "TEMP BAJA";
 constexpr const char* DOOR_FORCED = "PUERTA FORZADA";
 constexpr const char* DOOR_OPEN_TOO_LONG = "PUERTA ABIERTA";
+constexpr const char* AMBIENT_HOT = "CALOR EXTERIOR";
 }
 
 namespace telegram {
 constexpr const char* COMMAND_STATUS = "/estado";
 constexpr const char* COMMAND_UNLOCK = "/abrir";
 constexpr const char* COMMAND_SILENCE = "/silenciar";
+constexpr const char* COMMAND_COLD_CHAIN = "/perfil_2_8";
+constexpr const char* COMMAND_CONTROLLED_ROOM = "/perfil_15_25";
+constexpr const char* PROFILE_REPLY_FORMAT = "🎚️ Cambiando al perfil %s...";
+constexpr const char* PROFILE_CHANGED_FORMAT = "🎚️ Perfil activo: %s";
+constexpr const char* PROFILE_COLD_CHAIN = "refrigerado (2–8 °C)";
+constexpr const char* PROFILE_CONTROLLED_ROOM = "ambiente controlado (15–25 °C)";
 constexpr const char* SOURCE_NAME = "Telegram";
 constexpr const char* ONLINE = "✅ Termo inteligente en línea. Escriba /ayuda.";
 constexpr const char* UNAUTHORIZED_FORMAT = "No autorizado. Su chat ID es %s";
 constexpr const char* UNLOCK_REPLY = "Desbloqueando la cerradura por 10 s...";
 constexpr const char* SILENCE_REPLY = "🔕 Buzzer silenciado 5 min. Las alarmas siguen activas en la pantalla.";
 constexpr const char* HELP =
-    "Termo inteligente 2–8 °C\n"
+    "Termo inteligente\n"
     "/estado – temperaturas, humedad, capacidad y tapa\n"
     "/abrir – desbloquear la cerradura 10 s\n"
     "/silenciar – apagar el buzzer 5 min\n"
+    "/perfil_2_8 – medicamentos refrigerados (2–8 °C)\n"
+    "/perfil_15_25 – medicamentos a temperatura ambiente (15–25 °C)\n"
     "/ayuda – esta lista";
-constexpr const char* STATUS_INSIDE_FORMAT = "🌡️ Interior: %.1f °C (rango 2–8 °C)\n";
-constexpr const char* STATUS_INSIDE_UNKNOWN = "🌡️ Interior: sin lectura (rango 2–8 °C)\n";
+constexpr const char* STATUS_INSIDE_FORMAT = "🌡️ Interior: %.1f °C (rango %.0f–%.0f °C)\n";
+constexpr const char* STATUS_INSIDE_UNKNOWN = "🌡️ Interior: sin lectura (rango %.0f–%.0f °C)\n";
 constexpr const char* STATUS_AMBIENT_FORMAT = "🌤️ Ambiente: %.1f °C · %.0f %% HR\n";
 constexpr const char* STATUS_AMBIENT_UNKNOWN = "🌤️ Ambiente: sin lectura\n";
 constexpr const char* STATUS_OCCUPANCY_FORMAT = "📦 Ocupación: %d %%\n";
@@ -139,7 +151,7 @@ constexpr const char* CAPACITY_HIGH_FORMAT = "📦 La caja está casi llena: %s"
 constexpr const char* ALARM_RAISED_FORMAT = "⚠️ ALARMA: %s\nTi = %s °C · Te = %s °C · Tapa %s";
 constexpr const char* ALARM_CLEARED_FORMAT = "✅ El termo volvió a la normalidad. Ti = %s °C";
 constexpr const char* UNKNOWN_VALUE = "--";
-constexpr const char* SAFE_RANGE_REACHED = "❄️ El termo llegó al rango seguro de 2–8 °C";
+constexpr const char* SAFE_RANGE_REACHED = "❄️ El termo llegó al rango seguro de %.0f–%.0f °C";
 constexpr const char* ITEM_REMOVED_FORMAT = "📤 Retiro de medicamento: %s";
 constexpr const char* ITEM_ADDED_FORMAT = "📥 Ingreso de medicamento: %s";
 constexpr const char* SELF_TEST_FORMAT = "🔧 Autodiagnóstico al encender: %s componentes OK";

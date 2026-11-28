@@ -42,14 +42,16 @@ Todas las claves, rutas y códigos están en inglés. Los textos que ve el usuar
 | `fan_on` | booleano | | Ventilador encendido |
 | `locked` | booleano | | Cerradura bloqueada |
 | `alarm` | booleano | | Hay una alarma activa |
-| `alarm_reason` | texto | | `OK`, `TEMP_HIGH`, `TEMP_LOW`, `DOOR_FORCED`, `DOOR_OPEN_TOO_LONG` o `SENSOR_FAULT` |
+| `alarm_reason` | texto | | `OK`, `TEMP_HIGH`, `TEMP_LOW`, `DOOR_FORCED`, `DOOR_OPEN_TOO_LONG`, `SENSOR_FAULT` o `AMBIENT_HOT` (exterior > 35 °C; se apaga por debajo de 33 °C) |
 | `sensor_error` | booleano | | El DS18B20 no responde |
 | `t_min`, `t_max` | decimal o `null` | °C | Mínima y máxima interna desde el arranque |
 | `mkt` | decimal o `null` | °C | Temperatura cinética media (*mean kinetic temperature*) con ΔH/R = 10 000 K |
 | `trend` | decimal o `null` | °C/min | Pendiente de la temperatura interna en los últimos ~10 min |
-| `eta_min` | entero o `null` | min | Estando en rango, tiempo estimado hasta salir de 2–8 °C |
+| `eta_min` | entero o `null` | min | Estando en rango, tiempo estimado hasta salir del rango |
 | `eta_safe_min` | entero o `null` | min | Estando fuera de rango, tiempo estimado hasta entrar |
-| `in_range_pct` | decimal | % | Porcentaje del tiempo con la temperatura entre 2 y 8 °C desde el arranque |
+| `in_range_pct` | decimal | % | Porcentaje del tiempo con la temperatura dentro del rango del perfil activo |
+| `profile` | texto | | Perfil activo: `COLD_CHAIN` (refrigerado, 2–8 °C) o `CONTROLLED_ROOM` (ambiente controlado, 15–25 °C) |
+| `safe_min`, `safe_max` | decimal | °C | Límites del rango seguro del perfil activo |
 | `uptime` | entero | s | Tiempo desde el último reinicio del ESP32 |
 
 El termo está **fuera de línea** si el `ts` de `/thermo/current` tiene más de 15 s de antigüedad.
@@ -60,7 +62,7 @@ Ejemplo (generado por las pruebas del firmware):
 {"v":3,"ts":1795800000000,"seq":7,"t_in":5.12,"t_out":24.0,"hum":61,"dew_point":null,"dist":8.9,
  "occupancy":23,"door_open":false,"fan_on":false,"locked":true,"alarm":false,"alarm_reason":"OK",
  "sensor_error":false,"t_min":null,"t_max":null,"mkt":null,"trend":null,"eta_min":null,
- "eta_safe_min":null,"in_range_pct":0.0,"uptime":3605}
+ "eta_safe_min":null,"in_range_pct":0.0,"profile":"COLD_CHAIN","safe_min":2.0,"safe_max":8.0,"uptime":3605}
 ```
 
 ## Evento (`/thermo/events`)
@@ -86,7 +88,8 @@ Ejemplo (generado por las pruebas del firmware):
 | `LOCKED` | vacío | La cerradura volvió a bloquearse |
 | `ALARM_RAISED` | código de `alarm_reason` | La alarma se mantuvo 3 s |
 | `ALARM_CLEARED` | código de la alarma que terminó | Volvió a la normalidad |
-| `SAFE_RANGE_REACHED` | vacío | Primera vez que entra en 2–8 °C tras encender |
+| `SAFE_RANGE_REACHED` | vacío | Primera vez que entra al rango tras encender o tras cambiar de perfil |
+| `PROFILE_CHANGED` | `<perfil> <origen>`, por ejemplo `COLD_CHAIN Telegram` | Se cambió el perfil de temperatura |
 | `CAPACITY_HIGH` | porcentaje, por ejemplo `92%` | Ocupación ≥ 90 % |
 | `CAPACITY_NORMAL` | porcentaje | Ocupación < 80 % |
 | `ITEM_REMOVED` | `<usuario> -<n>%` | Al cerrar la tapa la ocupación bajó 10 % o más |
@@ -98,12 +101,12 @@ En `ITEM_REMOVED` e `ITEM_ADDED` el usuario es `?` si la tapa se abrió sin perm
 
 | Campo | Tipo | Regla |
 |---|---|---|
-| `type` | texto | `UNLOCK` o `SILENCE` |
+| `type` | texto | `UNLOCK`, `SILENCE`, `USE_COLD_CHAIN` o `USE_CONTROLLED_ROOM` |
 | `uid` | texto | Debe ser el `auth.uid` de quien escribe |
 | `by` | texto | Nombre visible; debe coincidir con `/users/{uid}/name` |
 | `ts` | entero | `ServerValue.TIMESTAMP` |
 
-El ESP32 ejecuta cada comando, lo borra y publica el evento correspondiente (`REMOTE_UNLOCK` o `BUZZER_SILENCED` con `App/<by>`). La app sabe que su orden se cumplió cuando ve ese evento.
+El ESP32 ejecuta cada comando, lo borra y publica el evento correspondiente con `App/<by>` como origen: `REMOTE_UNLOCK`, `BUZZER_SILENCED` o `PROFILE_CHANGED`. La app sabe que su orden se cumplió cuando ve ese evento.
 
 ## Notas para la app móvil y la web
 

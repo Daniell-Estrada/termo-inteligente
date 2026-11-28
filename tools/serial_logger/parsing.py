@@ -15,6 +15,8 @@ READING_COLUMNS = (
     "locked",
     "alarm",
     "alarm_reason",
+    "safe_min_c",
+    "safe_max_c",
 )
 EVENT_PREFIX = "EVENT,"
 LOG_PREFIX = "LOG,"
@@ -37,6 +39,10 @@ class Reading:
     @property
     def alarm_reason(self) -> str:
         return self.values["alarm_reason"]
+
+    @property
+    def safe_band_c(self) -> tuple[float, float]:
+        return float(self.values["safe_min_c"]), float(self.values["safe_max_c"])
 
 
 @dataclass(frozen=True)
@@ -80,8 +86,7 @@ def parse_line(line: str) -> Line:
 
 @dataclass
 class Summary:
-    safe_min_c: float
-    safe_max_c: float
+    band_override_c: tuple[float, float] | None = None
     readings: int = 0
     observed_s: float = 0.0
     in_range_s: float = 0.0
@@ -89,6 +94,7 @@ class Summary:
     max_c: float | None = None
     first_uptime_s: int | None = None
     last_uptime_s: int | None = None
+    last_band_c: tuple[float, float] | None = None
     events: Counter[str] = field(default_factory=Counter)
     _previous: Reading | None = None
 
@@ -97,6 +103,7 @@ class Summary:
         if self.first_uptime_s is None:
             self.first_uptime_s = reading.uptime_s
         self.last_uptime_s = reading.uptime_s
+        self.last_band_c = self.band_override_c or reading.safe_band_c
         celsius = reading.inside_c
         if celsius is not None:
             self.min_c = celsius if self.min_c is None else min(self.min_c, celsius)
@@ -105,21 +112,23 @@ class Summary:
         if previous is not None and reading.uptime_s > previous.uptime_s:
             elapsed = reading.uptime_s - previous.uptime_s
             self.observed_s += elapsed
-            if self._in_range(previous.inside_c):
+            if self._in_range(previous):
                 self.in_range_s += elapsed
         self._previous = reading
 
     def add_event(self, event: Event) -> None:
         self.events[event.type] += 1
 
-    def _in_range(self, celsius: float | None) -> bool:
-        return celsius is not None and self.safe_min_c <= celsius <= self.safe_max_c
+    def _in_range(self, reading: Reading) -> bool:
+        celsius = reading.inside_c
+        low, high = self.band_override_c or reading.safe_band_c
+        return celsius is not None and low <= celsius <= high
 
     @property
     def in_range_pct(self) -> float | None:
-        return (
-            self.in_range_s * 100.0 / self.observed_s if self.observed_s > 0 else None
-        )
+        if self.observed_s <= 0:
+            return None
+        return self.in_range_s * 100.0 / self.observed_s
 
     @property
     def duration_s(self) -> int:

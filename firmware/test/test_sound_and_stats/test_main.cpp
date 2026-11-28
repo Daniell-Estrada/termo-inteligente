@@ -35,6 +35,8 @@ void test_each_alarm_has_a_pattern() {
   TEST_ASSERT_NOT_EQUAL(0, thermo::alarmPatternHz(AlarmReason::TempLow, 100));
   TEST_ASSERT_EQUAL_UINT16(0, thermo::alarmPatternHz(AlarmReason::TempLow, 1000));
   TEST_ASSERT_NOT_EQUAL(0, thermo::alarmPatternHz(AlarmReason::SensorFault, 450));
+  TEST_ASSERT_NOT_EQUAL(0, thermo::alarmPatternHz(AlarmReason::AmbientHot, 200));
+  TEST_ASSERT_EQUAL_UINT16(0, thermo::alarmPatternHz(AlarmReason::AmbientHot, 1000));
 }
 
 void test_door_reminder_chirps_after_threshold() {

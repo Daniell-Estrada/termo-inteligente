@@ -5,9 +5,19 @@
 namespace app {
 
 namespace {
-constexpr const char* SILENCE_KEYWORD = "SILENCE";
+struct SerialKeyword {
+  const char* text;
+  thermo::CommandType command;
+};
+
+constexpr SerialKeyword KEYWORDS[] = {
+    {"SILENCE", thermo::CommandType::Silence},
+    {"COLD_CHAIN", thermo::CommandType::UseColdChain},
+    {"CONTROLLED_ROOM", thermo::CommandType::UseControlledRoom},
+};
 constexpr const char* CSV_HEADER =
-    "t_s,t_in_c,t_out_c,hum_pct,dist_cm,occupancy_pct,door_open,fan_on,locked,alarm,alarm_reason";
+    "t_s,t_in_c,t_out_c,hum_pct,dist_cm,occupancy_pct,door_open,fan_on,locked,alarm,alarm_reason,safe_min_c,"
+    "safe_max_c";
 
 void printOptional(Stream& stream, std::optional<float> value, int decimals) {
   if (value) {
@@ -35,8 +45,9 @@ void SerialConsole::printCsv(const thermo::ThermoState& state) {
   printOptional(stream_, state.ambient ? std::optional<float>(state.ambient->temperatureC) : std::nullopt, 1);
   printOptional(stream_, state.ambient ? std::optional<float>(state.ambient->humidityPct) : std::nullopt, 0);
   printOptional(stream_, state.distanceCm, 1);
-  stream_.printf("%d,%d,%d,%d,%d,%s\n", state.occupancyPct, state.lidOpen, state.fanOn, state.locked,
-                 state.alarmReason != thermo::AlarmReason::Ok, thermo::alarmReasonCode(state.alarmReason));
+  stream_.printf("%d,%d,%d,%d,%d,%s,%.1f,%.1f\n", state.occupancyPct, state.lidOpen, state.fanOn, state.locked,
+                 state.alarmReason != thermo::AlarmReason::Ok, thermo::alarmReasonCode(state.alarmReason),
+                 static_cast<double>(state.safeMinC), static_cast<double>(state.safeMaxC));
 }
 
 void SerialConsole::printLogs() {
@@ -54,8 +65,14 @@ SerialInput SerialConsole::readInput() {
   line.trim();
   line.toUpperCase();
   if (line.isEmpty()) return input;
-  input.kind = line == SILENCE_KEYWORD ? SerialInputKind::Silence : SerialInputKind::CardUid;
   thermo::copyText(input.text, sizeof(input.text), line.c_str());
+  input.kind = SerialInputKind::CardUid;
+  for (const SerialKeyword& keyword : KEYWORDS) {
+    if (line == keyword.text) {
+      input.kind = SerialInputKind::Command;
+      input.command = keyword.command;
+    }
+  }
   return input;
 }
 

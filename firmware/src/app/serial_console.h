@@ -10,10 +10,11 @@
 
 namespace app {
 
-enum class SerialInputKind { None, Silence, CardUid };
+enum class SerialInputKind { None, Command, CardUid };
 
 struct SerialInput {
   SerialInputKind kind = SerialInputKind::None;
+  thermo::CommandType command = thermo::CommandType::Silence;
   char text[thermo::EVENT_DETAIL_SIZE] = "";
 };
 

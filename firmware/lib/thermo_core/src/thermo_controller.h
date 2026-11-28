@@ -12,6 +12,7 @@
 #include "hysteresis_controller.h"
 #include "lock_state_machine.h"
 #include "occupancy_estimator.h"
+#include "profiles.h"
 #include "settings.h"
 #include "temperature_stats.h"
 
@@ -36,13 +37,19 @@ struct ThermoState {
   char lastUser[COMMAND_SOURCE_SIZE];
   uint32_t uptimeS;
   TemperatureSummary temperature;
+  TemperatureProfile profile;
+  float safeMinC;
+  float safeMaxC;
 };
 
 class ThermoController {
  public:
-  ThermoController(const ThermoSettings& settings, const CardAuthorizer& authorizer, EventSink& events);
+  ThermoController(ThermoSettings& settings, TemperatureProfile profile, const CardAuthorizer& authorizer,
+                   EventSink& events);
 
   void start(bool lidOpenRaw, uint32_t nowMs);
+  void useProfile(TemperatureProfile profile, const char* source, uint32_t nowMs);
+  void restoreProfile(TemperatureProfile profile);
   void onInsideTemperature(std::optional<float> insideC, uint32_t nowMs);
   void onAmbient(std::optional<float> temperatureC, std::optional<float> humidityPct);
   void onDistance(std::optional<float> distanceCm, uint32_t nowMs);
@@ -59,7 +66,8 @@ class ThermoController {
   void reportItemChange(int previousPct, int currentPct);
   uint16_t soundAt(uint32_t nowMs) const;
 
-  const ThermoSettings& settings_;
+  ThermoSettings& settings_;
+  TemperatureProfile profile_;
   const CardAuthorizer& authorizer_;
   EventSink& events_;
   HysteresisController fan_;

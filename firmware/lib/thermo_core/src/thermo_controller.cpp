@@ -14,8 +14,10 @@ namespace {
 constexpr const char* UNKNOWN_USER = "?";
 }
 
-ThermoController::ThermoController(const ThermoSettings& settings, const CardAuthorizer& authorizer, EventSink& events)
+ThermoController::ThermoController(ThermoSettings& settings, TemperatureProfile profile,
+                                   const CardAuthorizer& authorizer, EventSink& events)
     : settings_(settings),
+      profile_(profile),
       authorizer_(authorizer),
       events_(events),
       fan_(settings.temperature),
@@ -23,7 +25,26 @@ ThermoController::ThermoController(const ThermoSettings& settings, const CardAut
       lock_(settings.access, events),
       occupancy_(settings.occupancy),
       lid_(settings.access.lidDebounceMs),
-      stats_(settings.temperature) {}
+      stats_(settings.temperature) {
+  restoreProfile(profile);
+}
+
+void ThermoController::restoreProfile(TemperatureProfile profile) {
+  profile_ = profile;
+  settings_.temperature = settingsFor(profile);
+}
+
+void ThermoController::useProfile(TemperatureProfile profile, const char* source, uint32_t nowMs) {
+  profile_ = profile;
+  settings_.temperature = settingsFor(profile);
+  alarms_.restartPreCooling(nowMs);
+  stats_.reset();
+  if (insideC_) stats_.add(*insideC_, nowMs);
+  char detail[EVENT_DETAIL_SIZE];
+  std::snprintf(detail, sizeof(detail), "%s %.20s", profileCode(profile), source);
+  events_.publish(makeEvent(EventType::ProfileChanged, detail));
+  refreshState(nowMs);
+}
 
 void ThermoController::start(bool lidOpenRaw, uint32_t nowMs) {
   lid_.reset(lidOpenRaw, nowMs);
@@ -83,13 +104,22 @@ void ThermoController::onCard(const char* uid, uint32_t nowMs) {
 }
 
 void ThermoController::onCommand(const Command& command, uint32_t nowMs) {
-  if (command.type == CommandType::Unlock) {
-    lock_.unlock(command.source, nowMs);
-    events_.publish(makeEvent(EventType::RemoteUnlock, command.source));
-    return;
+  switch (command.type) {
+    case CommandType::Unlock:
+      lock_.unlock(command.source, nowMs);
+      events_.publish(makeEvent(EventType::RemoteUnlock, command.source));
+      return;
+    case CommandType::Silence:
+      alarms_.silence(nowMs);
+      events_.publish(makeEvent(EventType::BuzzerSilenced, command.source));
+      return;
+    case CommandType::UseColdChain:
+      useProfile(TemperatureProfile::ColdChain, command.source, nowMs);
+      return;
+    case CommandType::UseControlledRoom:
+      useProfile(TemperatureProfile::ControlledRoom, command.source, nowMs);
+      return;
   }
-  alarms_.silence(nowMs);
-  events_.publish(makeEvent(EventType::BuzzerSilenced, command.source));
 }
 
 void ThermoController::trackLidTransitions(uint32_t nowMs) {
@@ -112,7 +142,7 @@ void ThermoController::update(bool lidOpenRaw, uint32_t nowMs) {
   const std::optional<float> ambientC = ambient ? std::optional<float>(ambient->temperatureC) : std::nullopt;
   fan_.update(inside, ambientC);
   alarms_.update(AlarmInputs{inside, insideSensorFault_, lock_.lidOpen(), lock_.openedWithoutPermission(),
-                             lock_.lidOpenForMs(nowMs)},
+                             lock_.lidOpenForMs(nowMs), ambientC},
                  nowMs);
   refreshState(nowMs);
 }
@@ -144,6 +174,9 @@ void ThermoController::refreshState(uint32_t nowMs) {
   copyText(state_.lastUser, sizeof(state_.lastUser), lock_.lastUser());
   state_.uptimeS = nowMs / 1000;
   state_.temperature = stats_.summary();
+  state_.profile = profile_;
+  state_.safeMinC = settings_.temperature.safeMinC;
+  state_.safeMaxC = settings_.temperature.safeMaxC;
 }
 
 }

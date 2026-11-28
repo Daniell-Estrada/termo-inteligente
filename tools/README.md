@@ -19,6 +19,7 @@ Se ejecuta desde la carpeta raíz del proyecto. Así funcionan los tres ejemplos
 Mientras registra se puede escribir en la terminal:
 
 - `SILENCE` silencia el buzzer.
+- `COLD_CHAIN` o `CONTROLLED_ROOM` cambia el perfil.
 - Un UID simula el paso de una tarjeta, por ejemplo `D4459509` abre o cierra.
 
 Cada prueba crea tres archivos en `data/`:
@@ -32,7 +33,7 @@ Cada prueba crea tres archivos en `data/`:
 Al terminar muestra un resumen:
 
 - Duración.
-- % del tiempo entre 2 y 8 °C. Se calcula ponderado por tiempo, igual que la métrica de la prueba P2. El rango se puede cambiar con `--min` y `--max`.
+- % del tiempo dentro del rango del perfil activo. Se calcula ponderado por tiempo, igual que la métrica de la prueba P2, y lee el rango de las columnas `safe_min_c` y `safe_max_c` de cada lectura. Con `--min` y `--max` se puede forzar otro rango.
 - Temperatura mínima y máxima.
 - Conteo de eventos.
 

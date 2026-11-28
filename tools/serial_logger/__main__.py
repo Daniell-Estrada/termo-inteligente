@@ -27,12 +27,8 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT, help=text.HELP_OUT)
     parser.add_argument("--minutes", type=float, help=text.HELP_MINUTES)
     parser.add_argument("--reset", action="store_true", help=text.HELP_RESET)
-    parser.add_argument(
-        "--min", type=float, default=2.0, dest="safe_min", help=text.HELP_MIN
-    )
-    parser.add_argument(
-        "--max", type=float, default=8.0, dest="safe_max", help=text.HELP_MAX
-    )
+    parser.add_argument("--min", type=float, dest="safe_min", help=text.HELP_MIN)
+    parser.add_argument("--max", type=float, dest="safe_max", help=text.HELP_MAX)
     return parser.parse_args()
 
 
@@ -89,11 +85,8 @@ def print_summary(
     if pct is None:
         print(text.SUMMARY_RANGE_UNKNOWN)
     else:
-        print(
-            text.SUMMARY_RANGE.format(
-                low=summary.safe_min_c, high=summary.safe_max_c, pct=pct
-            )
-        )
+        low, high = summary.last_band_c or (0.0, 0.0)
+        print(text.SUMMARY_RANGE.format(low=low, high=high, pct=pct))
     if summary.min_c is not None and summary.max_c is not None:
         print(text.SUMMARY_MIN_MAX.format(low=summary.min_c, high=summary.max_c))
     if summary.events:
@@ -122,7 +115,10 @@ def run() -> int:
         print(text.PORT_ERROR.format(port=arguments.port, error=error), file=sys.stderr)
         return 1
 
-    summary = Summary(arguments.safe_min, arguments.safe_max)
+    override = None
+    if arguments.safe_min is not None and arguments.safe_max is not None:
+        override = (arguments.safe_min, arguments.safe_max)
+    summary = Summary(band_override_c=override)
     stop = threading.Event()
     threading.Thread(
         target=forward_keyboard, args=(connection, stop), daemon=True

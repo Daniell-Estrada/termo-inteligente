@@ -22,6 +22,7 @@ enum class AlarmReason : uint8_t {
   TempLow,
   DoorForced,
   DoorOpenTooLong,
+  AmbientHot,
 };
 
 enum class EventType : uint8_t {
@@ -42,11 +43,14 @@ enum class EventType : uint8_t {
   ItemAdded,
   ItemRemoved,
   SelfTest,
+  ProfileChanged,
 };
 
 enum class CommandType : uint8_t {
   Unlock,
   Silence,
+  UseColdChain,
+  UseControlledRoom,
 };
 
 constexpr size_t EVENT_DETAIL_SIZE = 32;

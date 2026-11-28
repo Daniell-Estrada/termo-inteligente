@@ -21,6 +21,8 @@ struct AlarmSettings {
   uint32_t doorOpenMaxMs = 60000;
   uint32_t doorReminderAfterMs = 30000;
   uint32_t doorReminderEveryMs = 10000;
+  float ambientHotC = 35.0f;
+  float ambientHotClearC = 33.0f;
 };
 
 struct AccessSettings {

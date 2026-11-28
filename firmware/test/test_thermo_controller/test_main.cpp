@@ -9,6 +9,7 @@ using thermo::CardAuthorizer;
 using thermo::CommandType;
 using thermo::EventType;
 using thermo::ThermoController;
+using thermo::TemperatureProfile;
 using thermo::ThermoSettings;
 
 static const AuthorizedCard CARDS[] = {{"D4459509", "Daniel"}};
@@ -20,7 +21,7 @@ void tearDown() {}
 
 void test_start_publishes_system_started() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.start(false, 0);
   TEST_ASSERT_EQUAL(1, sink.count(EventType::SystemStarted));
   TEST_ASSERT_TRUE(controller.state().locked);
@@ -28,7 +29,7 @@ void test_start_publishes_system_started() {
 
 void test_lid_open_at_boot_is_not_forced() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.start(true, 0);
   controller.update(true, 100);
   controller.update(false, 200);
@@ -40,7 +41,7 @@ void test_lid_open_at_boot_is_not_forced() {
 
 void test_fan_runs_while_warm_and_stops_with_open_lid() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onInsideTemperature(7.0f, 0);
   controller.update(false, 1000);
   TEST_ASSERT_TRUE(controller.state().fanOn);
@@ -53,7 +54,7 @@ void test_fan_runs_while_warm_and_stops_with_open_lid() {
 
 void test_authorized_card_unlocks_and_lid_closing_relocks() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onCard("D4459509", 0);
   controller.update(false, 10);
   TEST_ASSERT_FALSE(controller.state().locked);
@@ -67,7 +68,7 @@ void test_authorized_card_unlocks_and_lid_closing_relocks() {
 
 void test_unknown_card_is_denied() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onCard("FFFFFFFF", 1000);
   controller.update(false, 1100);
   TEST_ASSERT_TRUE(sink.contains(EventType::AccessDenied, "FFFFFFFF"));
@@ -76,7 +77,7 @@ void test_unknown_card_is_denied() {
 
 void test_repeated_card_read_is_ignored() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onCard("FFFFFFFF", 1000);
   controller.onCard("FFFFFFFF", 1500);
   controller.onCard("FFFFFFFF", 4000);
@@ -85,7 +86,7 @@ void test_repeated_card_read_is_ignored() {
 
 void test_remote_unlock_command() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onCommand(thermo::makeCommand(CommandType::Unlock, "App: Daniel"), 0);
   controller.update(false, 10);
   TEST_ASSERT_FALSE(controller.state().locked);
@@ -95,7 +96,7 @@ void test_remote_unlock_command() {
 
 void test_silence_command_mutes_active_alarm() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onInsideTemperature(1.0f, 0);
   controller.update(false, 1000);
   TEST_ASSERT_EQUAL(AlarmReason::TempLow, controller.state().alarmReason);
@@ -108,7 +109,7 @@ void test_silence_command_mutes_active_alarm() {
 
 void test_missing_inside_reading_raises_sensor_fault() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onInsideTemperature(5.0f, 0);
   controller.onInsideTemperature(std::nullopt, 0);
   controller.update(false, 1000);
@@ -118,7 +119,7 @@ void test_missing_inside_reading_raises_sensor_fault() {
 
 void test_distance_ignored_with_open_lid() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onDistance(7.2f, 0);
   TEST_ASSERT_EQUAL(0, controller.state().occupancyPct);
   controller.update(false, 100);
@@ -132,14 +133,14 @@ void test_distance_ignored_with_open_lid() {
 
 void test_capacity_high_event() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onDistance(4.2f, 0);
   TEST_ASSERT_TRUE(sink.contains(EventType::CapacityHigh, "96%"));
 }
 
 void test_second_card_read_closes_the_door() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onCard("D4459509", 0);
   controller.update(true, 100);
   controller.update(true, 300);
@@ -164,7 +165,7 @@ static void openAndClose(ThermoController& controller, uint32_t openAtMs, uint32
 
 void test_item_removed_is_attributed_to_card_holder() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onDistance(5.0f, 0);
   controller.update(false, 10);
   controller.onCard("D4459509", 20);
@@ -177,7 +178,7 @@ void test_item_removed_is_attributed_to_card_holder() {
 
 void test_item_added_after_forced_opening_has_unknown_user() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onDistance(10.4f, 0);
   controller.update(false, 10);
   openAndClose(controller, 100, 5000);
@@ -187,7 +188,7 @@ void test_item_added_after_forced_opening_has_unknown_user() {
 
 void test_small_occupancy_change_is_ignored() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onDistance(7.2f, 0);
   controller.onCard("D4459509", 20);
   openAndClose(controller, 100, 5000);
@@ -197,7 +198,7 @@ void test_small_occupancy_change_is_ignored() {
 
 void test_alarm_sound_follows_reason_and_silence() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onInsideTemperature(1.0f, 0);
   controller.update(false, 0);
   TEST_ASSERT_NOT_EQUAL(0, controller.state().buzzerToneHz);
@@ -208,7 +209,7 @@ void test_alarm_sound_follows_reason_and_silence() {
 
 void test_statistics_and_dew_point_are_exposed() {
   RecordingSink sink;
-  ThermoController controller(settings, authorizer, sink);
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onAmbient(25.0f, 50.0f);
   controller.onInsideTemperature(5.0f, 0);
   controller.onInsideTemperature(6.0f, 60000);
@@ -218,6 +219,66 @@ void test_statistics_and_dew_point_are_exposed() {
   TEST_ASSERT_EQUAL_FLOAT(5.0f, *controller.state().temperature.minC);
   TEST_ASSERT_EQUAL_FLOAT(6.0f, *controller.state().temperature.maxC);
   TEST_ASSERT_EQUAL_FLOAT(100.0f, controller.state().temperature.timeInRangePct);
+}
+
+void test_controlled_room_profile_uses_its_own_band() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ControlledRoom, authorizer, sink);
+  controller.onInsideTemperature(21.0f, 0);
+  controller.update(false, 0);
+  TEST_ASSERT_FALSE(controller.state().fanOn);
+  TEST_ASSERT_EQUAL(AlarmReason::Ok, controller.state().alarmReason);
+  controller.onInsideTemperature(22.0f, 1000);
+  controller.update(false, 1000);
+  TEST_ASSERT_TRUE(controller.state().fanOn);
+  TEST_ASSERT_EQUAL_FLOAT(25.0f, controller.state().safeMaxC);
+  controller.onInsideTemperature(14.0f, 2000);
+  controller.update(false, 2000);
+  TEST_ASSERT_EQUAL(AlarmReason::TempLow, controller.state().alarmReason);
+}
+
+void test_switching_profile_restarts_precooling_and_publishes_event() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ControlledRoom, authorizer, sink);
+  controller.onInsideTemperature(20.0f, 0);
+  controller.update(false, 0);
+  TEST_ASSERT_EQUAL(1, sink.count(EventType::SafeRangeReached));
+  controller.onCommand(thermo::makeCommand(CommandType::UseColdChain, "Serial"), 5000);
+  TEST_ASSERT_TRUE(sink.contains(EventType::ProfileChanged, "COLD_CHAIN Serial"));
+  controller.update(false, 5000);
+  TEST_ASSERT_EQUAL(AlarmReason::Ok, controller.state().alarmReason);
+  TEST_ASSERT_TRUE(controller.state().preCooling);
+  TEST_ASSERT_TRUE(controller.state().fanOn);
+  TEST_ASSERT_EQUAL_FLOAT(8.0f, controller.state().safeMaxC);
+  controller.update(false, 5000 + 3600001);
+  TEST_ASSERT_EQUAL(AlarmReason::TempHigh, controller.state().alarmReason);
+}
+
+void test_hot_ambient_raises_alarm_with_hysteresis() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ControlledRoom, authorizer, sink);
+  controller.onInsideTemperature(20.0f, 0);
+  controller.onAmbient(36.0f, 20.0f);
+  controller.update(false, 0);
+  TEST_ASSERT_EQUAL(AlarmReason::AmbientHot, controller.state().alarmReason);
+  controller.onAmbient(34.0f, 20.0f);
+  controller.update(false, 3500);
+  TEST_ASSERT_EQUAL(AlarmReason::AmbientHot, controller.state().alarmReason);
+  TEST_ASSERT_TRUE(sink.contains(EventType::AlarmRaised, "AMBIENT_HOT"));
+  controller.onAmbient(32.0f, 20.0f);
+  controller.update(false, 4000);
+  TEST_ASSERT_EQUAL(AlarmReason::Ok, controller.state().alarmReason);
+  controller.update(false, 7500);
+  TEST_ASSERT_TRUE(sink.contains(EventType::AlarmCleared, "AMBIENT_HOT"));
+}
+
+void test_inside_temperature_alarm_outranks_hot_ambient() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ControlledRoom, authorizer, sink);
+  controller.onInsideTemperature(14.0f, 0);
+  controller.onAmbient(40.0f, 20.0f);
+  controller.update(false, 0);
+  TEST_ASSERT_EQUAL(AlarmReason::TempLow, controller.state().alarmReason);
 }
 
 int main() {
@@ -239,5 +300,9 @@ int main() {
   RUN_TEST(test_small_occupancy_change_is_ignored);
   RUN_TEST(test_alarm_sound_follows_reason_and_silence);
   RUN_TEST(test_statistics_and_dew_point_are_exposed);
+  RUN_TEST(test_controlled_room_profile_uses_its_own_band);
+  RUN_TEST(test_switching_profile_restarts_precooling_and_publishes_event);
+  RUN_TEST(test_hot_ambient_raises_alarm_with_hysteresis);
+  RUN_TEST(test_inside_temperature_alarm_outranks_hot_ambient);
   return UNITY_END();
 }

@@ -31,6 +31,7 @@ class TemperatureStats {
   explicit TemperatureStats(const TemperatureSettings& settings) : settings_(settings) {}
 
   void add(float insideC, uint32_t nowMs);
+  void reset();
   TemperatureSummary summary() const;
   size_t historySize() const { return count_; }
   float historyAt(size_t indexFromOldest) const;

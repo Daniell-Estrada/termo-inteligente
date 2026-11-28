@@ -24,6 +24,9 @@ static ThermoState sampleState() {
   state.locked = true;
   state.alarmReason = AlarmReason::Ok;
   state.uptimeS = 3605;
+  state.profile = thermo::TemperatureProfile::ColdChain;
+  state.safeMinC = 2.0f;
+  state.safeMaxC = 8.0f;
   return state;
 }
 
@@ -52,6 +55,8 @@ void test_reading_has_contract_fields() {
   TEST_ASSERT_EQUAL(61, document["hum"].as<int>());
   TEST_ASSERT_TRUE(document["locked"].as<bool>());
   TEST_ASSERT_EQUAL_STRING("OK", document["alarm_reason"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("COLD_CHAIN", document["profile"].as<const char*>());
+  TEST_ASSERT_EQUAL_FLOAT(8.0f, document["safe_max"].as<float>());
   writeFixture("reading.json", json);
 }
 

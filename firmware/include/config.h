@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "profiles.h"
 #include "settings.h"
 
 namespace config {
@@ -25,6 +26,8 @@ constexpr uint8_t I2C_SCL = 22;
 }
 
 constexpr uint32_t SERIAL_BAUD = 115200;
+
+constexpr thermo::TemperatureProfile DEFAULT_PROFILE = thermo::TemperatureProfile::ControlledRoom;
 
 constexpr bool LID_OPEN_WHEN_HIGH = true;
 

@@ -11,6 +11,8 @@ constexpr uint16_t HIGH_TEMP_HZ = 2400;
 constexpr uint16_t LOW_TEMP_HZ = 900;
 constexpr uint16_t DOOR_OPEN_HZ = 2000;
 constexpr uint16_t SENSOR_FAULT_HZ = 1800;
+constexpr uint16_t AMBIENT_HOT_LOW_HZ = 1200;
+constexpr uint16_t AMBIENT_HOT_HIGH_HZ = 1700;
 constexpr uint16_t REMINDER_HZ = 3000;
 constexpr uint32_t REMINDER_CHIRP_MS = 60;
 
@@ -48,6 +50,12 @@ uint16_t alarmPatternHz(AlarmReason reason, uint32_t nowMs) {
       return within(nowMs % 2000, 0, 500) ? LOW_TEMP_HZ : 0;
     case AlarmReason::DoorOpenTooLong:
       return within(nowMs % 1500, 0, 150) ? DOOR_OPEN_HZ : 0;
+    case AlarmReason::AmbientHot: {
+      const uint32_t phase = nowMs % 3000;
+      if (within(phase, 0, 150)) return AMBIENT_HOT_LOW_HZ;
+      if (within(phase, 150, 300)) return AMBIENT_HOT_HIGH_HZ;
+      return 0;
+    }
     case AlarmReason::SensorFault: {
       const uint32_t phase = nowMs % 2000;
       return within(phase, 0, 100) || within(phase, 200, 300) || within(phase, 400, 500) ? SENSOR_FAULT_HZ : 0;

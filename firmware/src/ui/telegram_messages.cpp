@@ -67,13 +67,17 @@ bool telegramNotification(const thermo::Event& event, const thermo::ThermoState&
       thermo::copyText(buffer, capacity, t::DOOR_FORCED);
       return true;
     case thermo::EventType::SafeRangeReached:
-      thermo::copyText(buffer, capacity, t::SAFE_RANGE_REACHED);
+      std::snprintf(buffer, capacity, t::SAFE_RANGE_REACHED, static_cast<double>(state.safeMinC),
+                    static_cast<double>(state.safeMaxC));
       return true;
     case thermo::EventType::ItemRemoved:
       std::snprintf(buffer, capacity, t::ITEM_REMOVED_FORMAT, event.detail);
       return true;
     case thermo::EventType::ItemAdded:
       std::snprintf(buffer, capacity, t::ITEM_ADDED_FORMAT, event.detail);
+      return true;
+    case thermo::EventType::ProfileChanged:
+      std::snprintf(buffer, capacity, t::PROFILE_CHANGED_FORMAT, profileTelegramLabel(state.profile));
       return true;
     case thermo::EventType::SelfTest:
       std::snprintf(buffer, capacity, t::SELF_TEST_FORMAT, event.detail);
@@ -102,9 +106,10 @@ void telegramStatus(const thermo::ThermoState& state, char* buffer, size_t capac
   namespace t = es::telegram;
   MessageBuilder message(buffer, capacity);
   if (const std::optional<float> inside = insideOf(state)) {
-    message.add(t::STATUS_INSIDE_FORMAT, static_cast<double>(*inside));
+    message.add(t::STATUS_INSIDE_FORMAT, static_cast<double>(*inside), static_cast<double>(state.safeMinC),
+                static_cast<double>(state.safeMaxC));
   } else {
-    message.add("%s", t::STATUS_INSIDE_UNKNOWN);
+    message.add(t::STATUS_INSIDE_UNKNOWN, static_cast<double>(state.safeMinC), static_cast<double>(state.safeMaxC));
   }
   if (state.ambient) {
     message.add(t::STATUS_AMBIENT_FORMAT, static_cast<double>(state.ambient->temperatureC),

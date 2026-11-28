@@ -29,6 +29,20 @@ void TemperatureStats::add(float insideC, uint32_t nowMs) {
   count_ = std::min(count_ + 1, TREND_SAMPLES);
 }
 
+void TemperatureStats::reset() {
+  min_.reset();
+  max_.reset();
+  last_.reset();
+  arrheniusSum_ = 0.0;
+  arrheniusCount_ = 0;
+  observedMs_ = 0;
+  inRangeMs_ = 0;
+  lastAddMs_.reset();
+  lastSampleMs_.reset();
+  head_ = 0;
+  count_ = 0;
+}
+
 float TemperatureStats::historyAt(size_t indexFromOldest) const {
   const size_t oldest = (head_ + TREND_SAMPLES - count_) % TREND_SAMPLES;
   return history_[(oldest + indexFromOldest) % TREND_SAMPLES];

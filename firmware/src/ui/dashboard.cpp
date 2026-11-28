@@ -23,8 +23,8 @@ using icons::ON;
 constexpr int PAGE_COUNT = 5;
 constexpr int16_t CHAR_WIDTH_PX = 6;
 constexpr int16_t HEADER_LINE_Y = 10;
-constexpr float GAUGE_MIN_C = -2.0f;
-constexpr float GAUGE_MAX_C = 14.0f;
+constexpr float GAUGE_MARGIN_BELOW_C = 4.0f;
+constexpr float GAUGE_MARGIN_ABOVE_C = 6.0f;
 constexpr uint32_t FRAME_MS = 100;
 constexpr uint32_t BLINK_MS = 400;
 constexpr float RAD_PER_FRAME = 0.45f;
@@ -81,6 +81,9 @@ void Dashboard::publish(const thermo::Event& event) {
     case EventType::ItemAdded:
       showOverlay(Overlay::ItemAdded, event.detail);
       break;
+    case EventType::ProfileChanged:
+      showOverlay(Overlay::Profile, "");
+      break;
     case EventType::Locked:
       if (event.detail[0] != '\0') showOverlay(Overlay::LockedBy, event.detail);
       break;
@@ -102,7 +105,9 @@ void Dashboard::printCentered(int16_t y, uint8_t size, const char* text) {
 }
 
 float Dashboard::gaugeFraction(float celsius) const {
-  return (celsius - GAUGE_MIN_C) / (GAUGE_MAX_C - GAUGE_MIN_C);
+  const float low = settings_.temperature.safeMinC - GAUGE_MARGIN_BELOW_C;
+  const float high = settings_.temperature.safeMaxC + GAUGE_MARGIN_ABOVE_C;
+  return (celsius - low) / (high - low);
 }
 
 void Dashboard::drawHeader(const char* title, int page) {
@@ -123,6 +128,7 @@ void Dashboard::render(const thermo::ThermoState& state, const net::NetworkSnaps
   if (!display_.ready()) return;
   display_.clear();
   const uint32_t overlayElapsed = nowMs - overlayStartedAtMs_;
+  profileShown_ = state.profile;
   if (overlay_ != Overlay::None && overlayElapsed < timing_.overlayMs) {
     drawOverlay(overlayElapsed);
   } else if (state.alarmReason != thermo::AlarmReason::Ok) {
@@ -186,7 +192,10 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
     case Overlay::SafeRange: {
       icons::snowflake(g, 22, 34, 14, elapsedMs / 300.0f);
       printAt(44, 18, 2, s::SAFE_RANGE_TITLE);
-      printAt(44, 40, 1, s::SAFE_RANGE_HINT);
+      std::snprintf(line, sizeof(line), s::SAFE_RANGE_HINT_FORMAT,
+                    static_cast<double>(settings_.temperature.safeMinC),
+                    static_cast<double>(settings_.temperature.safeMaxC));
+      printAt(44, 40, 1, line);
       for (int i = 0; i < 6; ++i) {
         const uint32_t seed = (elapsedMs / 150 + i * 37) * 2654435761u;
         g.drawPixel(static_cast<int16_t>(seed % 128), static_cast<int16_t>((seed >> 8) % 64), ON);
@@ -209,6 +218,12 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
       std::snprintf(line, sizeof(line), s::LOCKED_BY_FORMAT, overlayDetail_);
       printCentered(0, 1, s::LOCKED_BY_TITLE);
       printCentered(54, 1, line);
+      break;
+    }
+    case Overlay::Profile: {
+      icons::thermometer(g, 14, 14, 44, progress, 0.3f, 0.7f);
+      printAt(36, 16, 2, s::PROFILE_TITLE);
+      printAt(36, 40, 1, profileLabel(profileShown_));
       break;
     }
     case Overlay::None:
@@ -276,7 +291,7 @@ void Dashboard::drawPreCooling(const thermo::ThermoState& state, uint32_t nowMs)
   printAt(42, 16, 2, line);
   if (state.temperature.trendCPerMin) icons::trendArrow(g, 112, 20, *state.temperature.trendCPerMin);
   if (state.temperature.minutesToSafeRange) {
-    std::snprintf(line, sizeof(line), s::PRECOOLING_ETA_FORMAT,
+    std::snprintf(line, sizeof(line), s::PRECOOLING_ETA_FORMAT, static_cast<double>(settings_.temperature.safeMaxC),
                   static_cast<unsigned long>(*state.temperature.minutesToSafeRange));
     printAt(0, 56, 1, line);
   } else {
@@ -308,7 +323,10 @@ void Dashboard::drawPage(int page, const thermo::ThermoState& state, const net::
 
 void Dashboard::drawInsidePage(const thermo::ThermoState& state, uint32_t nowMs) {
   Adafruit_GFX& g = display_.canvas();
-  drawHeader(s::PAGE_INSIDE, 0);
+  char title[LINE];
+  std::snprintf(title, sizeof(title), s::PAGE_INSIDE_FORMAT, static_cast<double>(state.safeMinC),
+                static_cast<double>(state.safeMaxC));
+  drawHeader(title, 0);
   const float fill = state.insideC ? gaugeFraction(*state.insideC) : 0.0f;
   icons::thermometer(g, 2, 14, 48, fill, gaugeFraction(settings_.temperature.safeMinC),
                      gaugeFraction(settings_.temperature.safeMaxC));

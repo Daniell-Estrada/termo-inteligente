@@ -15,6 +15,7 @@ struct AlarmInputs {
   bool lidOpen;
   bool openedWithoutPermission;
   uint32_t lidOpenForMs;
+  std::optional<float> ambientC;
 };
 
 class AlarmManager {
@@ -23,6 +24,7 @@ class AlarmManager {
 
   AlarmReason update(const AlarmInputs& inputs, uint32_t nowMs);
   void silence(uint32_t nowMs);
+  void restartPreCooling(uint32_t nowMs);
 
   AlarmReason reason() const { return reason_; }
   bool active() const { return reason_ != AlarmReason::Ok; }
@@ -41,6 +43,8 @@ class AlarmManager {
   AlarmReason notified_ = AlarmReason::Ok;
   uint32_t candidateSinceMs_ = 0;
   bool reachedSafeRange_ = false;
+  bool ambientHot_ = false;
+  uint32_t preCoolingStartedAtMs_ = 0;
   bool preCooling_ = true;
   bool hasSilence_ = false;
   uint32_t silencedUntilMs_ = 0;

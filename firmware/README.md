@@ -45,6 +45,21 @@ Antes de compilar, copie `include/secrets.example.h` como `include/secrets.h` y 
 | Ventilador | por transistor | GPIO 26 | Diodo 1N4007 en paralelo |
 | Servo SG90 | señal | GPIO 18 | Adaptador de 5–6 V; GND común. 0° = abierta, 150° = cerrada |
 
+## Perfiles de temperatura
+
+| Perfil | Rango seguro | Ventilador | Para qué |
+|---|---|---|---|
+| `CONTROLLED_ROOM` (por defecto) | 15–25 °C | Enciende a 22 °C, apaga a 20 °C (21,5 °C si afuera hace más de 28 °C) | Medicamentos "consérvese por debajo de 25 °C". Es lo que el prototipo logra con el gel y el ventilador |
+| `COLD_CHAIN` | 2–8 °C | Enciende a 6 °C, apaga a 4 °C (5,5 °C con calor exterior) | Vacunas e insulina. Necesita más capacidad de frío que la del prototipo |
+
+El perfil se cambia sin volver a cargar el firmware y queda guardado en la memoria del ESP32:
+
+- Por serie: `COLD_CHAIN` o `CONTROLLED_ROOM`.
+- Por Telegram: `/perfil_2_8` o `/perfil_15_25`.
+- Desde la app: comandos `USE_COLD_CHAIN` y `USE_CONTROLLED_ROOM`.
+
+Al cambiarlo se reinician el pre-enfriamiento y las estadísticas (MKT, % en rango, mínima y máxima), porque dependen del rango.
+
 ## Qué hace cada componente
 
 - **OLED:**
@@ -61,7 +76,7 @@ Antes de compilar, copie `include/secrets.example.h` como `include/secrets.h` y 
   - Cada alarma tiene su propio patrón: sirena para puerta forzada, doble pitido para temperatura alta, tono grave lento para temperatura baja y triple pitido para falla de sensor.
   - Con la tapa abierta más de 30 s da recordatorios cortos.
 - **DS18B20:** además de controlar, calcula tendencia, mínima, máxima, % del tiempo en rango, MKT y el tiempo estimado para salir de rango (o para entrar durante el pre-enfriamiento).
-- **DHT11:** compensación del ventilador cuando hace calor afuera, y punto de rocío.
+- **DHT11:** compensación del ventilador cuando hace calor afuera, punto de rocío y alarma **CALOR EXTERIOR** si pasa de 35 °C (se apaga por debajo de 33 °C). Tiene su propio sonido: dos tonos cada 3 s.
 - **HC-SR04 + RC522:** al cerrar la tapa compara la ocupación con la de antes de abrir. Si cambió 10 % o más, registra quién retiró o ingresó medicamento.
 - **Servo:** movimiento suave sin bloquear el programa. Queda sujeto con la puerta cerrada (150°). Hace un pequeño "no" (hacia el tope, sin destrabar) cuando la tarjeta es denegada.
 - **Ventilador:** control con histéresis de 4 a 6 °C. Un pulso de prueba al arrancar.
@@ -69,11 +84,12 @@ Antes de compilar, copie `include/secrets.example.h` como `include/secrets.h` y 
 ## Consola serie (115200)
 
 - Salida:
-  - `t_s,t_in_c,t_out_c,hum_pct,dist_cm,occupancy_pct,door_open,fan_on,locked,alarm,alarm_reason` cada 2 s.
+  - `t_s,t_in_c,t_out_c,hum_pct,dist_cm,occupancy_pct,door_open,fan_on,locked,alarm,alarm_reason,safe_min_c,safe_max_c` cada 2 s.
   - `EVENT,<s>,<TYPE>,<detail>` por cada evento.
   - `LOG,...` para mensajes de diagnóstico.
 - Entrada:
   - `SILENCE` silencia el buzzer 5 min.
+  - `COLD_CHAIN` o `CONTROLLED_ROOM` cambia el perfil.
   - Cualquier otro texto se trata como el UID de una tarjeta.
 
 ## Diagnóstico por componente (`env:diagnostics`)

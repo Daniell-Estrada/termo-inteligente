@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "app/periodic.h"
+#include "app/profile_store.h"
 #include "app/serial_console.h"
 #include "card_authorizer.h"
 #include "config.h"
@@ -31,7 +32,7 @@ constexpr uint8_t NETWORK_CORE = 0;
 constexpr uint32_t SERIAL_READ_TIMEOUT_MS = 200;
 constexpr const char* SERIAL_SOURCE = "Serial";
 
-const thermo::ThermoSettings settings = config::thermoSettings();
+thermo::ThermoSettings settings = config::thermoSettings();
 const thermo::CardAuthorizer authorizer(secrets::AUTHORIZED_CARDS,
                                         sizeof(secrets::AUTHORIZED_CARDS) / sizeof(secrets::AUTHORIZED_CARDS[0]));
 
@@ -57,9 +58,10 @@ net::QueueEventSink networkSink(eventQueue);
 app::SerialConsole console(Serial, logQueue);
 ui::SoundEffects sounds;
 ui::LockHaptics haptics(lockServo);
+app::ProfileStore profileStore(config::DEFAULT_PROFILE);
 extern ui::Dashboard dashboard;
-thermo::EventFanOut<5> events({&console, &networkSink, &sounds, &haptics, &dashboard});
-thermo::ThermoController controller(settings, authorizer, events);
+thermo::EventFanOut<6> events({&console, &networkSink, &sounds, &haptics, &profileStore, &dashboard});
+thermo::ThermoController controller(settings, config::DEFAULT_PROFILE, authorizer, events);
 ui::Dashboard dashboard(oled, settings, controller.temperatureStats(),
                         {config::DISPLAY_OVERLAY_MS, config::DISPLAY_PAGE_MS});
 
@@ -153,8 +155,8 @@ void readAccessInputs(uint32_t now) {
   char uid[hw::CARD_UID_SIZE];
   if (cardReader.poll(uid, sizeof(uid))) controller.onCard(uid, now);
   const app::SerialInput input = console.readInput();
-  if (input.kind == app::SerialInputKind::Silence) {
-    controller.onCommand(thermo::makeCommand(thermo::CommandType::Silence, SERIAL_SOURCE), now);
+  if (input.kind == app::SerialInputKind::Command) {
+    controller.onCommand(thermo::makeCommand(input.command, SERIAL_SOURCE), now);
   } else if (input.kind == app::SerialInputKind::CardUid) {
     controller.onCard(input.text, now);
   }
@@ -178,6 +180,7 @@ void driveOutputs(uint32_t now) {
 void setup() {
   Serial.begin(config::SERIAL_BAUD);
   Serial.setTimeout(SERIAL_READ_TIMEOUT_MS);
+  controller.restoreProfile(profileStore.load());
   beginHardware();
   runBootSequence();
   insideProbe.begin();

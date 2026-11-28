@@ -20,6 +20,8 @@ const char* alarmReasonCode(AlarmReason reason) {
       return "DOOR_FORCED";
     case AlarmReason::DoorOpenTooLong:
       return "DOOR_OPEN_TOO_LONG";
+    case AlarmReason::AmbientHot:
+      return "AMBIENT_HOT";
   }
   return "OK";
 }
@@ -60,18 +62,38 @@ const char* eventTypeCode(EventType type) {
       return "ITEM_REMOVED";
     case EventType::SelfTest:
       return "SELF_TEST";
+    case EventType::ProfileChanged:
+      return "PROFILE_CHANGED";
   }
   return "SYSTEM_STARTED";
 }
 
+namespace {
+struct CommandCode {
+  CommandType type;
+  const char* code;
+};
+
+constexpr CommandCode COMMAND_CODES[] = {
+    {CommandType::Unlock, "UNLOCK"},
+    {CommandType::Silence, "SILENCE"},
+    {CommandType::UseColdChain, "USE_COLD_CHAIN"},
+    {CommandType::UseControlledRoom, "USE_CONTROLLED_ROOM"},
+};
+}
+
 const char* commandTypeCode(CommandType type) {
-  return type == CommandType::Unlock ? "UNLOCK" : "SILENCE";
+  for (const CommandCode& entry : COMMAND_CODES) {
+    if (entry.type == type) return entry.code;
+  }
+  return "UNLOCK";
 }
 
 std::optional<CommandType> parseCommandType(const char* code) {
   if (code == nullptr) return std::nullopt;
-  if (std::strcmp(code, "UNLOCK") == 0) return CommandType::Unlock;
-  if (std::strcmp(code, "SILENCE") == 0) return CommandType::Silence;
+  for (const CommandCode& entry : COMMAND_CODES) {
+    if (std::strcmp(code, entry.code) == 0) return entry.type;
+  }
   return std::nullopt;
 }
 

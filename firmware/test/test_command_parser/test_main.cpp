@@ -21,6 +21,15 @@ void test_parses_valid_commands_in_order() {
   TEST_ASSERT_EQUAL(CommandType::Silence, pending[1].command->type);
 }
 
+void test_parses_profile_commands() {
+  const char* json = "{\"a\":{\"type\":\"USE_COLD_CHAIN\",\"by\":\"x\"},\"b\":{\"type\":\"USE_CONTROLLED_ROOM\",\"by\":\"x\"}}";
+  PendingCommand pending[thermo::MAX_PENDING_COMMANDS];
+  TEST_ASSERT_EQUAL(2, thermo::parsePendingCommands(json, pending, thermo::MAX_PENDING_COMMANDS));
+  TEST_ASSERT_EQUAL(CommandType::UseColdChain, pending[0].command->type);
+  TEST_ASSERT_EQUAL(CommandType::UseControlledRoom, pending[1].command->type);
+  TEST_ASSERT_EQUAL_STRING("USE_CONTROLLED_ROOM", thermo::commandTypeCode(CommandType::UseControlledRoom));
+}
+
 void test_invalid_command_keeps_id_for_cleanup() {
   const char* json = "{\"-Bad\":{\"type\":\"FORMAT_DISK\",\"by\":\"x\"}}";
   PendingCommand pending[thermo::MAX_PENDING_COMMANDS];
@@ -46,6 +55,7 @@ void test_respects_capacity() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parses_valid_commands_in_order);
+  RUN_TEST(test_parses_profile_commands);
   RUN_TEST(test_invalid_command_keeps_id_for_cleanup);
   RUN_TEST(test_null_or_garbage_yields_nothing);
   RUN_TEST(test_respects_capacity);

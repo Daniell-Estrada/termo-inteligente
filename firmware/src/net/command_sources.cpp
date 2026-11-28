@@ -4,6 +4,7 @@
 
 #include "command_parser.h"
 #include "text.h"
+#include "ui/labels.h"
 #include "ui/strings_es.h"
 #include "ui/telegram_messages.h"
 
@@ -64,6 +65,19 @@ bool TelegramChannel::handle(const telegramMessage& message, thermo::Command& co
   if (text == t::COMMAND_SILENCE) {
     command = thermo::makeCommand(thermo::CommandType::Silence, t::SOURCE_NAME);
     bot_.sendMessage(chatId_, t::SILENCE_REPLY, "");
+    return true;
+  }
+  const std::optional<thermo::TemperatureProfile> profile =
+      text == t::COMMAND_COLD_CHAIN        ? std::optional(thermo::TemperatureProfile::ColdChain)
+      : text == t::COMMAND_CONTROLLED_ROOM ? std::optional(thermo::TemperatureProfile::ControlledRoom)
+                                           : std::nullopt;
+  if (profile) {
+    const bool coldChain = *profile == thermo::TemperatureProfile::ColdChain;
+    command = thermo::makeCommand(coldChain ? thermo::CommandType::UseColdChain : thermo::CommandType::UseControlledRoom,
+                                  t::SOURCE_NAME);
+    char reply[96];
+    std::snprintf(reply, sizeof(reply), t::PROFILE_REPLY_FORMAT, ui::profileTelegramLabel(*profile));
+    bot_.sendMessage(chatId_, reply, "");
     return true;
   }
   bot_.sendMessage(chatId_, t::HELP, "");

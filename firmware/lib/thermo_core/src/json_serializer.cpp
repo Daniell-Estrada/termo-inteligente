@@ -68,14 +68,15 @@ size_t serializeReading(const ThermoState& state, uint32_t sequence, char* buffe
       "{\"v\":%d,\"ts\":%s,\"seq\":%lu,\"t_in\":%s,\"t_out\":%s,\"hum\":%s,\"dew_point\":%s,\"dist\":%s,"
       "\"occupancy\":%d,\"door_open\":%s,\"fan_on\":%s,\"locked\":%s,\"alarm\":%s,\"alarm_reason\":\"%s\","
       "\"sensor_error\":%s,\"t_min\":%s,\"t_max\":%s,\"mkt\":%s,\"trend\":%s,\"eta_min\":%s,\"eta_safe_min\":%s,"
-      "\"in_range_pct\":%.1f,\"uptime\":%lu}",
+      "\"in_range_pct\":%.1f,\"profile\":\"%s\",\"safe_min\":%.1f,\"safe_max\":%.1f,\"uptime\":%lu}",
       SCHEMA_VERSION, SERVER_TIMESTAMP, static_cast<unsigned long>(sequence), insideC.c_str(), ambientC.c_str(),
       humidity.c_str(), dewPoint.c_str(), distance.c_str(), state.occupancyPct, state.lidOpen ? "true" : "false",
       state.fanOn ? "true" : "false", state.locked ? "true" : "false",
       state.alarmReason != AlarmReason::Ok ? "true" : "false", alarmReasonCode(state.alarmReason),
       state.insideSensorFault ? "true" : "false", minC.c_str(), maxC.c_str(), mktC.c_str(), trend.c_str(), eta.c_str(),
       etaSafe.c_str(),
-      static_cast<double>(summary.timeInRangePct), static_cast<unsigned long>(state.uptimeS));
+      static_cast<double>(summary.timeInRangePct), profileCode(state.profile), static_cast<double>(state.safeMinC),
+      static_cast<double>(state.safeMaxC), static_cast<unsigned long>(state.uptimeS));
   return clampLength(written, capacity);
 }
 

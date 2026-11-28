@@ -39,10 +39,10 @@ export interface ProfileInfo {
 }
 
 export const profileInfo: Record<Profile, ProfileInfo> = {
-  COLD_CHAIN: { name: 'Refrigerado', range: '2–8 °C', description: 'Vacunas, insulina y biológicos' },
+  COLD_CHAIN: { name: 'Refrigerado', range: '2 a 8 °C', description: 'Vacunas, insulina y biológicos' },
   CONTROLLED_ROOM: {
     name: 'Ambiente controlado',
-    range: '15–25 °C',
+    range: '15 a 25 °C',
     description: 'Medicamentos que se conservan por debajo de 25 °C',
   },
 };
@@ -117,7 +117,7 @@ export function describeEventDetail(event: Pick<ThermoEvent, 'type' | 'detail'>)
 
 export const ui = {
   appName: 'Termo inteligente',
-  tagline: 'Medicamentos seguros, siempre',
+  tagline: 'Temperatura y acceso de medicamentos',
   tabs: { status: 'Estado', history: 'Historial', events: 'Eventos', control: 'Control' },
   demoBadge: 'Modo demostración',
   demoHint: 'Datos simulados. Configure Firebase para ver el termo real.',

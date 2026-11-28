@@ -14,7 +14,7 @@ describe('StatusScreen', () => {
     );
     expect(screen.getByRole('header', { name: 'Estado' })).toBeOnTheScreen();
     expect(screen.getByText('Modo demostración')).toBeOnTheScreen();
-    expect(screen.getByText('Ambiente controlado · 15–25 °C')).toBeOnTheScreen();
+    expect(screen.getByText('Ambiente controlado · 15 a 25 °C')).toBeOnTheScreen();
     expect(screen.getByLabelText('En rango')).toBeOnTheScreen();
   });
 });

@@ -112,50 +112,50 @@ constexpr const char* COMMAND_UNLOCK = "/abrir";
 constexpr const char* COMMAND_SILENCE = "/silenciar";
 constexpr const char* COMMAND_COLD_CHAIN = "/perfil_2_8";
 constexpr const char* COMMAND_CONTROLLED_ROOM = "/perfil_15_25";
-constexpr const char* PROFILE_REPLY_FORMAT = "🎚️ Cambiando al perfil %s...";
-constexpr const char* PROFILE_CHANGED_FORMAT = "🎚️ Perfil activo: %s";
-constexpr const char* PROFILE_COLD_CHAIN = "refrigerado (2–8 °C)";
-constexpr const char* PROFILE_CONTROLLED_ROOM = "ambiente controlado (15–25 °C)";
+constexpr const char* PROFILE_REPLY_FORMAT = "Cambiando al perfil %s.";
+constexpr const char* PROFILE_CHANGED_FORMAT = "Perfil activo: %s.";
+constexpr const char* PROFILE_COLD_CHAIN = "refrigerado (2 a 8 °C)";
+constexpr const char* PROFILE_CONTROLLED_ROOM = "ambiente controlado (15 a 25 °C)";
 constexpr const char* SOURCE_NAME = "Telegram";
-constexpr const char* ONLINE = "✅ Termo inteligente en línea. Escriba /ayuda.";
-constexpr const char* UNAUTHORIZED_FORMAT = "No autorizado. Su chat ID es %s";
-constexpr const char* UNLOCK_REPLY = "Desbloqueando la cerradura por 10 s...";
-constexpr const char* SILENCE_REPLY = "🔕 Buzzer silenciado 5 min. Las alarmas siguen activas en la pantalla.";
+constexpr const char* ONLINE = "Termo en línea. Escriba /ayuda para ver los comandos.";
+constexpr const char* UNAUTHORIZED_FORMAT = "Este chat no está autorizado. Su chat ID es %s.";
+constexpr const char* UNLOCK_REPLY = "Abriendo la cerradura. Tiene 10 s para abrir la tapa.";
+constexpr const char* SILENCE_REPLY = "Buzzer en silencio por 5 min. La alarma sigue en la pantalla.";
 constexpr const char* HELP =
-    "Termo inteligente\n"
-    "/estado – temperaturas, humedad, capacidad y tapa\n"
-    "/abrir – desbloquear la cerradura 10 s\n"
-    "/silenciar – apagar el buzzer 5 min\n"
-    "/perfil_2_8 – medicamentos refrigerados (2–8 °C)\n"
-    "/perfil_15_25 – medicamentos a temperatura ambiente (15–25 °C)\n"
-    "/ayuda – esta lista";
-constexpr const char* STATUS_INSIDE_FORMAT = "🌡️ Interior: %.1f °C (rango %.0f–%.0f °C)\n";
-constexpr const char* STATUS_INSIDE_UNKNOWN = "🌡️ Interior: sin lectura (rango %.0f–%.0f °C)\n";
-constexpr const char* STATUS_AMBIENT_FORMAT = "🌤️ Ambiente: %.1f °C · %.0f %% HR\n";
-constexpr const char* STATUS_AMBIENT_UNKNOWN = "🌤️ Ambiente: sin lectura\n";
-constexpr const char* STATUS_OCCUPANCY_FORMAT = "📦 Ocupación: %d %%\n";
-constexpr const char* STATUS_LID_FORMAT = "🚪 Tapa: %s · Cerradura: %s\n";
-constexpr const char* STATUS_FAN_FORMAT = "🌀 Ventilador: %s\n";
-constexpr const char* STATUS_ALARM_FORMAT = "⚠️ Alarma: %s";
-constexpr const char* STATUS_NO_ALARM = "✅ Sin alarmas";
+    "Comandos del termo:\n"
+    "/estado  temperaturas, humedad, ocupación y tapa\n"
+    "/abrir  abre la cerradura por 10 s\n"
+    "/silenciar  calla el buzzer por 5 min\n"
+    "/perfil_2_8  medicamentos refrigerados, de 2 a 8 °C\n"
+    "/perfil_15_25  medicamentos a temperatura ambiente, de 15 a 25 °C\n"
+    "/ayuda  esta lista";
+constexpr const char* STATUS_INSIDE_FORMAT = "Interior: %.1f °C (rango de %.0f a %.0f °C)\n";
+constexpr const char* STATUS_INSIDE_UNKNOWN = "Interior: sin lectura (rango de %.0f a %.0f °C)\n";
+constexpr const char* STATUS_AMBIENT_FORMAT = "Exterior: %.1f °C, humedad %.0f %%\n";
+constexpr const char* STATUS_AMBIENT_UNKNOWN = "Exterior: sin lectura\n";
+constexpr const char* STATUS_OCCUPANCY_FORMAT = "Ocupación: %d %%\n";
+constexpr const char* STATUS_LID_FORMAT = "Tapa %s, cerradura %s\n";
+constexpr const char* STATUS_FAN_FORMAT = "Ventilador %s\n";
+constexpr const char* STATUS_ALARM_FORMAT = "Alarma: %s";
+constexpr const char* STATUS_NO_ALARM = "Sin alarmas";
 constexpr const char* OPEN = "abierta";
 constexpr const char* CLOSED = "cerrada";
 constexpr const char* LOCKED = "bloqueada";
 constexpr const char* UNLOCKED = "desbloqueada";
 constexpr const char* ON = "encendido";
 constexpr const char* OFF = "apagado";
-constexpr const char* ACCESS_GRANTED_FORMAT = "🔓 Acceso autorizado: %s";
-constexpr const char* ACCESS_DENIED_FORMAT = "⛔ Tarjeta no autorizada: %s";
-constexpr const char* REMOTE_UNLOCK_FORMAT = "🔓 Apertura remota: %s";
-constexpr const char* DOOR_FORCED = "🚨 La tapa se abrió sin autorización";
-constexpr const char* CAPACITY_HIGH_FORMAT = "📦 La caja está casi llena: %s";
-constexpr const char* ALARM_RAISED_FORMAT = "⚠️ ALARMA: %s\nTi = %s °C · Te = %s °C · Tapa %s";
-constexpr const char* ALARM_CLEARED_FORMAT = "✅ El termo volvió a la normalidad. Ti = %s °C";
+constexpr const char* ACCESS_GRANTED_FORMAT = "Acceso autorizado: %s.";
+constexpr const char* ACCESS_DENIED_FORMAT = "Tarjeta rechazada: %s.";
+constexpr const char* REMOTE_UNLOCK_FORMAT = "Apertura remota desde %s.";
+constexpr const char* DOOR_FORCED = "Alguien abrió la tapa sin tarjeta.";
+constexpr const char* CAPACITY_HIGH_FORMAT = "La caja está casi llena (%s).";
+constexpr const char* ALARM_RAISED_FORMAT = "Alarma: %s. Interior %s °C, exterior %s °C, tapa %s.";
+constexpr const char* ALARM_CLEARED_FORMAT = "La alarma terminó. Interior %s °C.";
 constexpr const char* UNKNOWN_VALUE = "--";
-constexpr const char* SAFE_RANGE_REACHED = "❄️ El termo llegó al rango seguro de %.0f–%.0f °C";
-constexpr const char* ITEM_REMOVED_FORMAT = "📤 Retiro de medicamento: %s";
-constexpr const char* ITEM_ADDED_FORMAT = "📥 Ingreso de medicamento: %s";
-constexpr const char* SELF_TEST_FORMAT = "🔧 Autodiagnóstico al encender: %s componentes OK";
+constexpr const char* SAFE_RANGE_REACHED = "El termo entró al rango de %.0f a %.0f °C.";
+constexpr const char* ITEM_REMOVED_FORMAT = "Retiro de medicamento: %s.";
+constexpr const char* ITEM_ADDED_FORMAT = "Ingreso de medicamento: %s.";
+constexpr const char* SELF_TEST_FORMAT = "Autodiagnóstico al encender: %s componentes OK.";
 }
 
 }

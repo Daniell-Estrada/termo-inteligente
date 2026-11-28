@@ -114,7 +114,7 @@ describe('Spanish descriptions', () => {
   it('describes sources, profiles and item changes', () => {
     expect(es.describeEventDetail({ type: 'REMOTE_UNLOCK', detail: 'App/Camilo' })).toBe('desde la app · Camilo');
     expect(es.describeEventDetail({ type: 'PROFILE_CHANGED', detail: 'COLD_CHAIN Telegram' })).toBe(
-      'Refrigerado (2–8 °C) · desde Telegram',
+      'Refrigerado (2 a 8 °C) · desde Telegram',
     );
     expect(es.describeEventDetail({ type: 'ITEM_REMOVED', detail: 'Daniell -20%' })).toBe('Daniell retiró 20 %');
     expect(es.describeEventDetail({ type: 'ITEM_ADDED', detail: '? +34%' })).toBe('Alguien sin permiso ingresó 34 %');

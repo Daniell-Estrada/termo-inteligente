@@ -17,6 +17,9 @@ READING_COLUMNS = (
     "alarm_reason",
     "safe_min_c",
     "safe_max_c",
+    "dist_lower_cm",
+    "occupancy_upper_pct",
+    "occupancy_lower_pct",
 )
 EVENT_PREFIX = "EVENT,"
 LOG_PREFIX = "LOG,"

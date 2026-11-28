@@ -1,6 +1,6 @@
 # Firmware del termo inteligente
 
-ESP32 DevKit V1, PlatformIO y framework Arduino (core 3.3.8 vía pioarduino). Tiene 5 sensores y 4 salidas, con conexión a Firebase y Telegram.
+ESP32 DevKit V1, PlatformIO y framework Arduino (core 3.3.8 vía pioarduino). Tiene 6 sensores y 4 salidas, con conexión a Firebase y Telegram.
 
 ## Estructura
 
@@ -38,6 +38,7 @@ Antes de compilar, copie `include/secrets.example.h` como `include/secrets.h` y 
 | DS18B20 (sonda interna) | DATA | GPIO 4 | 4,7 kΩ entre DATA y 3,3 V |
 | DHT11 (lateral izquierdo, afuera) | DATA | GPIO 15 | VCC a 3,3 V |
 | HC-SR04 (arriba, 30°) | TRIG / ECHO | GPIO 32 / GPIO 34 | ECHO por divisor de 1 kΩ (arriba) y 2 kΩ (abajo); VCC a 5 V |
+| HC-SR04 (abajo, bajo el divisor de palillos) | TRIG / ECHO | GPIO 14 / GPIO 35 | Mide el compartimento inferior. ECHO por el mismo divisor de 1 kΩ y 2 kΩ. GPIO 35 es solo entrada, por eso no puede ser TRIG |
 | Reed KY-021 (tapa) | S / − | GPIO 27 / GND | Pull-up interno |
 | RC522 | SDA, SCK, MOSI, MISO, RST | 5, 13, 23, 19, 17 | Solo 3,3 V |
 | OLED SSD1306 0,96" | SDA / SCL | GPIO 21 / GPIO 22 | 3,3 V, dirección 0x3C, I2C a 400 kHz |
@@ -77,14 +78,14 @@ Al cambiarlo se reinician el pre-enfriamiento y las estadísticas (MKT, % en ran
   - Con la tapa abierta más de 30 s da recordatorios cortos.
 - **DS18B20:** además de controlar, calcula tendencia, mínima, máxima, % del tiempo en rango, MKT y el tiempo estimado para salir de rango (o para entrar durante el pre-enfriamiento).
 - **DHT11:** compensación del ventilador cuando hace calor afuera, punto de rocío y alarma **CALOR EXTERIOR** si pasa de 35 °C (se apaga por debajo de 33 °C). Tiene su propio sonido: dos tonos cada 3 s.
-- **HC-SR04 + RC522:** al cerrar la tapa compara la ocupación con la de antes de abrir. Si cambió 10 % o más, registra quién retiró o ingresó medicamento.
+- **HC-SR04 + RC522:** dos sensores, uno por compartimento, leídos por turnos cada 500 ms para que no se crucen los ecos. La ocupación total es el promedio de los dos. Al cerrar la tapa compara la ocupación de cada compartimento con la de antes de abrir. Si cambió 10 % o más, registra quién retiró o ingresó medicamento.
 - **Servo:** movimiento suave sin bloquear el programa. Queda sujeto con la puerta cerrada (150°). Hace un pequeño "no" (hacia el tope, sin destrabar) cuando la tarjeta es denegada.
 - **Ventilador:** control con histéresis según el perfil (de 20 a 22 °C en ambiente controlado, de 4 a 6 °C en refrigerado). Un pulso de prueba al arrancar.
 
 ## Consola serie (115200)
 
 - Salida:
-  - `t_s,t_in_c,t_out_c,hum_pct,dist_cm,occupancy_pct,door_open,fan_on,locked,alarm,alarm_reason,safe_min_c,safe_max_c` cada 2 s.
+  - `t_s,t_in_c,t_out_c,hum_pct,dist_cm,occupancy_pct,door_open,fan_on,locked,alarm,alarm_reason,safe_min_c,safe_max_c,dist_lower_cm,occupancy_upper_pct,occupancy_lower_pct` cada 2 s.
   - `EVENT,<s>,<TYPE>,<detail>` por cada evento.
   - `LOG,...` para mensajes de diagnóstico.
 - Entrada:
@@ -100,7 +101,8 @@ Al cambiarlo se reinician el pre-enfriamiento y las estadísticas (MKT, % en ran
 | `t` | DS18B20 |
 | `h` | DHT11 |
 | `o` | OLED |
-| `u` | HC-SR04 |
+| `u` | HC-SR04 de arriba |
+| `l` | HC-SR04 de abajo |
 | `f` | RC522 (espera una tarjeta 10 s) |
 | `b` | Buzzer |
 | `v` | Ventilador 15 s |

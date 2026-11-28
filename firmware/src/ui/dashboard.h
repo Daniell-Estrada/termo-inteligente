@@ -18,6 +18,15 @@ struct DashboardTiming {
 
 class Dashboard : public thermo::EventSink {
  public:
+  struct ItemChange {
+    char who[thermo::EVENT_DETAIL_SIZE];
+    thermo::Compartment compartment;
+    int deltaPct;
+    int fromPct;
+    int toPct;
+    bool resolved;
+  };
+
   Dashboard(hw::OledDisplay& display, const thermo::ThermoSettings& settings, const thermo::TemperatureStats& stats,
             const DashboardTiming& timing);
 
@@ -29,6 +38,8 @@ class Dashboard : public thermo::EventSink {
 
   void showOverlay(Overlay overlay, const char* detail);
   void drawOverlay(uint32_t elapsedMs);
+  void startItemOverlay(const thermo::ThermoState& state);
+  void drawItemOverlay(float progress);
   void drawAlarm(const thermo::ThermoState& state, uint32_t nowMs);
   void drawLidOpen(const thermo::ThermoState& state, uint32_t nowMs);
   void drawUnlockWindow(const thermo::ThermoState& state);
@@ -51,6 +62,9 @@ class Dashboard : public thermo::EventSink {
   Overlay overlay_ = Overlay::None;
   uint32_t overlayStartedAtMs_ = 0;
   char overlayDetail_[thermo::EVENT_DETAIL_SIZE] = "";
+  ItemChange item_{};
+  ItemChange pendingItem_{};
+  Overlay pendingItemOverlay_ = Overlay::None;
   thermo::TemperatureProfile profileShown_ = thermo::TemperatureProfile::ControlledRoom;
 };
 

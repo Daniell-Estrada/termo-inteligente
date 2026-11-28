@@ -12,14 +12,14 @@ from tools.serial_logger.parsing import (
 
 
 def reading(uptime_s: int, inside: str) -> Reading:
-    parsed = parse_line(f"{uptime_s},{inside},25.1,54,10.4,0,0,1,1,0,OK,2.0,8.0")
+    parsed = parse_line(f"{uptime_s},{inside},25.1,54,10.4,0,0,1,1,0,OK,2.0,8.0,12.1,0,")
     assert isinstance(parsed, Reading)
     return parsed
 
 
 class ParseLineTest(unittest.TestCase):
     def test_reading(self) -> None:
-        parsed = parse_line("18,23.75,25.9,55,10.4,0,0,1,1,0,OK,15.0,25.0")
+        parsed = parse_line("18,23.75,25.9,55,10.4,0,0,1,1,0,OK,15.0,25.0,12.1,0,")
         assert isinstance(parsed, Reading)
         self.assertEqual(parsed.uptime_s, 18)
         self.assertEqual(parsed.inside_c, 23.75)
@@ -27,7 +27,7 @@ class ParseLineTest(unittest.TestCase):
         self.assertEqual(parsed.safe_band_c, (15.0, 25.0))
 
     def test_reading_with_missing_sensors(self) -> None:
-        parsed = parse_line("20,,,,,0,0,0,1,1,SENSOR_FAULT,15.0,25.0")
+        parsed = parse_line("20,,,,,0,0,0,1,1,SENSOR_FAULT,15.0,25.0,,,")
         assert isinstance(parsed, Reading)
         self.assertIsNone(parsed.inside_c)
 
@@ -39,8 +39,8 @@ class ParseLineTest(unittest.TestCase):
             parse_line("EVENT,16,DOOR_CLOSED,"), Event(16, "DOOR_CLOSED", "")
         )
         self.assertEqual(
-            parse_line("EVENT,9,ITEM_REMOVED,Dan, -20%"),
-            Event(9, "ITEM_REMOVED", "Dan, -20%"),
+            parse_line("EVENT,9,ITEM_REMOVED,Dan -20% UPPER"),
+            Event(9, "ITEM_REMOVED", "Dan -20% UPPER"),
         )
 
     def test_header_logs_and_noise(self) -> None:

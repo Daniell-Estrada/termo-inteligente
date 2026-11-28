@@ -5,6 +5,11 @@ import type { CommandType, Reading, ThermoEvent, WithId } from './schema';
 export const OFFLINE_AFTER_MS = 30_000;
 export const COMMAND_CONFIRMATION_TIMEOUT_MS = 15_000;
 export const CLOCK_SKEW_TOLERANCE_MS = 5_000;
+export const HISTORY_GAP_MS = 120_000;
+
+export function isHistoryGap(previousTs: number, currentTs: number): boolean {
+  return currentTs - previousTs > HISTORY_GAP_MS;
+}
 
 const CONFIRMING_EVENT: Record<CommandType, { type: ThermoEvent['type']; detailPrefix: string }> = {
   UNLOCK: { type: 'REMOTE_UNLOCK', detailPrefix: '' },
@@ -48,6 +53,7 @@ export function timeInRangePercent(readings: readonly Reading[]): number | null 
     const previous = ordered[index - 1];
     const current = ordered[index];
     if (previous === undefined || current === undefined) continue;
+    if (isHistoryGap(previous.ts, current.ts)) continue;
     const elapsed = current.ts - previous.ts;
     observed += elapsed;
     if (isInRange(previous)) inRange += elapsed;

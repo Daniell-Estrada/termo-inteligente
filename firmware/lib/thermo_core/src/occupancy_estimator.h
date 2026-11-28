@@ -12,25 +12,39 @@ enum class CapacityChange { None, BecameHigh, BecameNormal };
 
 class OccupancyEstimator {
  public:
-  explicit OccupancyEstimator(const OccupancySettings& settings) : settings_(settings) {}
+  OccupancyEstimator(const OccupancySettings& settings, Compartment compartment)
+      : settings_(settings), compartment_(compartment) {}
 
-  CapacityChange update(float distanceCm);
+  void update(float distanceCm);
   void resetFilter();
-  int percent() const { return percent_; }
+  std::optional<int> percent() const { return percent_; }
   std::optional<float> distanceCm() const { return distanceCm_; }
+  bool windowFull() const { return windowCount_ == MEDIAN_WINDOW; }
   static int toPercent(float distanceCm, float emptyCm, float fullCm);
   static constexpr size_t MEDIAN_WINDOW = 5;
 
  private:
   float median(float distanceCm);
+  const CompartmentGeometry& geometry() const;
 
   const OccupancySettings& settings_;
+  Compartment compartment_;
   std::optional<float> distanceCm_;
-  int percent_ = 0;
-  bool high_ = false;
+  std::optional<int> percent_;
   std::array<float, MEDIAN_WINDOW> window_{};
   size_t windowCount_ = 0;
   size_t windowHead_ = 0;
+};
+
+class CapacityMonitor {
+ public:
+  explicit CapacityMonitor(const OccupancySettings& settings) : settings_(settings) {}
+
+  CapacityChange update(int percent);
+
+ private:
+  const OccupancySettings& settings_;
+  bool high_ = false;
 };
 
 }

@@ -7,6 +7,7 @@ using thermo::AlarmReason;
 using thermo::AuthorizedCard;
 using thermo::CardAuthorizer;
 using thermo::CommandType;
+using thermo::Compartment;
 using thermo::EventType;
 using thermo::ThermoController;
 using thermo::TemperatureProfile;
@@ -117,16 +118,21 @@ void test_missing_inside_reading_raises_sensor_fault() {
   TEST_ASSERT_TRUE(controller.state().insideSensorFault);
 }
 
+static void feedDistance(ThermoController& controller, Compartment compartment, float distanceCm, uint32_t fromMs,
+                         int samples = 5) {
+  for (int i = 0; i < samples; ++i) controller.onDistance(compartment, distanceCm, fromMs + i * 1000);
+}
+
 void test_distance_ignored_with_open_lid() {
   RecordingSink sink;
   ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
-  controller.onDistance(7.2f, 0);
+  feedDistance(controller, Compartment::Upper, 7.2f, 0);
   TEST_ASSERT_EQUAL(0, controller.state().occupancyPct);
   controller.update(false, 100);
   TEST_ASSERT_EQUAL(34, controller.state().occupancyPct);
   controller.update(true, 200);
   controller.update(true, 300);
-  controller.onDistance(4.0f, 0);
+  feedDistance(controller, Compartment::Upper, 4.0f, 0);
   controller.update(true, 400);
   TEST_ASSERT_EQUAL(34, controller.state().occupancyPct);
 }
@@ -134,8 +140,30 @@ void test_distance_ignored_with_open_lid() {
 void test_capacity_high_event() {
   RecordingSink sink;
   ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
-  controller.onDistance(4.2f, 0);
+  feedDistance(controller, Compartment::Upper, 4.2f, 0);
   TEST_ASSERT_TRUE(sink.contains(EventType::CapacityHigh, "95%"));
+}
+
+void test_occupancy_averages_both_compartments() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
+  feedDistance(controller, Compartment::Upper, 7.2f, 0);
+  feedDistance(controller, Compartment::Lower, 4.0f, 0);
+  controller.update(false, 100);
+  TEST_ASSERT_EQUAL(34, *controller.state().upperOccupancyPct);
+  TEST_ASSERT_EQUAL(100, *controller.state().lowerOccupancyPct);
+  TEST_ASSERT_EQUAL(67, controller.state().occupancyPct);
+  TEST_ASSERT_EQUAL_FLOAT(4.0f, *controller.state().lowerDistanceCm);
+}
+
+void test_compartment_without_reading_is_left_out_of_the_average() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
+  feedDistance(controller, Compartment::Lower, 7.2f, 0);
+  controller.onDistance(Compartment::Upper, std::nullopt, 0);
+  controller.update(false, 100);
+  TEST_ASSERT_FALSE(controller.state().upperOccupancyPct.has_value());
+  TEST_ASSERT_EQUAL(34, controller.state().occupancyPct);
 }
 
 void test_second_card_read_closes_the_door() {
@@ -166,33 +194,86 @@ static void openAndClose(ThermoController& controller, uint32_t openAtMs, uint32
 void test_item_removed_is_attributed_to_card_holder() {
   RecordingSink sink;
   ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
-  controller.onDistance(5.0f, 0);
+  feedDistance(controller, Compartment::Upper, 5.0f, 0);
   controller.update(false, 10);
   controller.onCard("D4459509", 20);
   openAndClose(controller, 100, 5000);
-  controller.onDistance(8.0f, 6000);
+  feedDistance(controller, Compartment::Upper, 8.0f, 7200, 4);
   TEST_ASSERT_EQUAL(0, sink.count(EventType::ItemRemoved));
-  controller.onDistance(8.0f, 7200);
-  TEST_ASSERT_TRUE(sink.contains(EventType::ItemRemoved, "Daniel -61%"));
+  feedDistance(controller, Compartment::Upper, 8.0f, 11200);
+  TEST_ASSERT_TRUE(sink.contains(EventType::ItemRemoved, "Daniel -61% UPPER"));
 }
 
 void test_item_added_after_forced_opening_has_unknown_user() {
   RecordingSink sink;
   ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
-  controller.onDistance(10.4f, 0);
+  feedDistance(controller, Compartment::Upper, 10.4f, 0);
   controller.update(false, 10);
   openAndClose(controller, 100, 5000);
-  controller.onDistance(7.2f, 8000);
-  TEST_ASSERT_TRUE(sink.contains(EventType::ItemAdded, "? +34%"));
+  feedDistance(controller, Compartment::Upper, 7.2f, 8000);
+  TEST_ASSERT_TRUE(sink.contains(EventType::ItemAdded, "? +34% UPPER"));
+}
+
+void test_item_removed_from_lower_compartment_is_reported() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
+  feedDistance(controller, Compartment::Upper, 10.4f, 0);
+  feedDistance(controller, Compartment::Lower, 5.0f, 0);
+  controller.update(false, 10);
+  controller.onCard("D4459509", 20);
+  openAndClose(controller, 100, 5000);
+  feedDistance(controller, Compartment::Upper, 10.4f, 7200);
+  feedDistance(controller, Compartment::Lower, 8.0f, 7700);
+  TEST_ASSERT_EQUAL(1, sink.count(EventType::ItemRemoved));
+  TEST_ASSERT_TRUE(sink.contains(EventType::ItemRemoved, "Daniel -61% LOWER"));
+}
+
+void test_item_change_waits_for_a_full_median_window() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
+  feedDistance(controller, Compartment::Upper, 10.4f, 0);
+  controller.update(false, 10);
+  controller.onCard("D4459509", 20);
+  openAndClose(controller, 100, 5000);
+  controller.onDistance(Compartment::Upper, 4.0f, 7200);
+  controller.onDistance(Compartment::Upper, 4.5f, 8200);
+  TEST_ASSERT_EQUAL(0, sink.count(EventType::ItemAdded));
+  feedDistance(controller, Compartment::Upper, 7.2f, 9200, 3);
+  TEST_ASSERT_TRUE(sink.contains(EventType::ItemAdded, "Daniel +34% UPPER"));
+}
+
+void test_reopening_before_settle_keeps_the_original_baseline() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
+  feedDistance(controller, Compartment::Upper, 10.4f, 0);
+  controller.onCard("D4459509", 20);
+  openAndClose(controller, 100, 5000);
+  feedDistance(controller, Compartment::Upper, 7.2f, 6000, 2);
+  controller.onCard("D4459509", 7500);
+  openAndClose(controller, 7600, 9000);
+  feedDistance(controller, Compartment::Upper, 4.0f, 10000);
+  TEST_ASSERT_EQUAL(1, sink.count(EventType::ItemAdded));
+  TEST_ASSERT_TRUE(sink.contains(EventType::ItemAdded, "Daniel +100% UPPER"));
+}
+
+void test_partial_window_does_not_raise_capacity() {
+  RecordingSink sink;
+  ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
+  feedDistance(controller, Compartment::Upper, 10.4f, 0);
+  openAndClose(controller, 100, 5000);
+  feedDistance(controller, Compartment::Upper, 4.0f, 6000, 2);
+  TEST_ASSERT_EQUAL(0, sink.count(EventType::CapacityHigh));
+  controller.update(false, 9000);
+  TEST_ASSERT_EQUAL(0, controller.state().occupancyPct);
 }
 
 void test_small_occupancy_change_is_ignored() {
   RecordingSink sink;
   ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
-  controller.onDistance(7.2f, 0);
+  controller.onDistance(Compartment::Upper, 7.2f, 0);
   controller.onCard("D4459509", 20);
   openAndClose(controller, 100, 5000);
-  controller.onDistance(7.0f, 8000);
+  feedDistance(controller, Compartment::Upper, 7.0f, 8000);
   TEST_ASSERT_EQUAL(0, sink.count(EventType::ItemAdded) + sink.count(EventType::ItemRemoved));
 }
 
@@ -298,6 +379,12 @@ int main() {
   RUN_TEST(test_item_removed_is_attributed_to_card_holder);
   RUN_TEST(test_item_added_after_forced_opening_has_unknown_user);
   RUN_TEST(test_small_occupancy_change_is_ignored);
+  RUN_TEST(test_occupancy_averages_both_compartments);
+  RUN_TEST(test_compartment_without_reading_is_left_out_of_the_average);
+  RUN_TEST(test_item_removed_from_lower_compartment_is_reported);
+  RUN_TEST(test_item_change_waits_for_a_full_median_window);
+  RUN_TEST(test_reopening_before_settle_keeps_the_original_baseline);
+  RUN_TEST(test_partial_window_does_not_raise_capacity);
   RUN_TEST(test_alarm_sound_follows_reason_and_silence);
   RUN_TEST(test_statistics_and_dew_point_are_exposed);
   RUN_TEST(test_controlled_room_profile_uses_its_own_band);

@@ -65,7 +65,7 @@ export function StatusScreen() {
             accent={palette.violet}
             label={s.occupancy}
             value={`${reading.occupancy} %`}
-            hint={reading.dist === null ? s.noData : `${reading.dist.toFixed(1)} cm`}
+            hint={s.compartments(reading.occupancy_upper, reading.occupancy_lower)}
           />
           <MetricTile
             index={3}
@@ -95,8 +95,16 @@ export function StatusScreen() {
 
       {reading ? (
         <Card index={6}>
-          <Text style={styles.label}>{s.occupancy}</Text>
-          <LevelBar fraction={reading.occupancy / 100} color={palette.violet} />
+          <Text style={styles.label}>{`${s.upperCompartment} · ${es.formatPercent(reading.occupancy_upper)}`}</Text>
+          <LevelBar
+            fraction={(reading.occupancy_upper ?? 0) / 100}
+            color={reading.occupancy_upper === null ? palette.textFaint : palette.violet}
+          />
+          <Text style={styles.label}>{`${s.lowerCompartment} · ${es.formatPercent(reading.occupancy_lower)}`}</Text>
+          <LevelBar
+            fraction={(reading.occupancy_lower ?? 0) / 100}
+            color={reading.occupancy_lower === null ? palette.textFaint : palette.violet}
+          />
         </Card>
       ) : null}
     </Screen>

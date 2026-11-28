@@ -24,7 +24,10 @@ export function demoReading(nowMs: number, profile: Profile, sequence: number, s
     hum: Math.round(humidity),
     dew_point: round(outside - (100 - humidity) / 5, 1),
     dist: 7.6,
+    dist_lower: 12.1,
     occupancy: 38,
+    occupancy_upper: 46,
+    occupancy_lower: 30,
     door_open: false,
     fan_on: inside >= band.fanOn,
     locked: true,
@@ -45,7 +48,8 @@ export function demoReading(nowMs: number, profile: Profile, sequence: number, s
   };
 }
 
-export function demoHistory(nowMs: number, profile: Profile, count: number, startedAtMs: number): WithId<Reading>[] {
+export function demoHistory(nowMs: number, profile: Profile, windowMs: number, startedAtMs: number): WithId<Reading>[] {
+  const count = Math.floor(windowMs / DEMO_HISTORY_PERIOD_MS) + 1;
   return Array.from({ length: count }, (_, index) => {
     const ts = nowMs - (count - 1 - index) * DEMO_HISTORY_PERIOD_MS;
     return { ...demoReading(ts, profile, index + 1, startedAtMs), id: `demo-${index}` };
@@ -61,7 +65,7 @@ export function demoEvents(nowMs: number): WithId<ThermoEvent>[] {
     [95, 'DOOR_OPENED', 'Daniell'],
     [94, 'DOOR_CLOSED', ''],
     [94, 'LOCKED', ''],
-    [93, 'ITEM_REMOVED', 'Daniell -20%'],
+    [93, 'ITEM_REMOVED', 'Daniell -20% LOWER'],
     [41, 'ACCESS_DENIED', 'FFFFFFFF'],
     [12, 'REMOTE_UNLOCK', 'App/Camilo'],
   ];

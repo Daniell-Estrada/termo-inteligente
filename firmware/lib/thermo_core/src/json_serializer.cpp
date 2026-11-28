@@ -23,6 +23,10 @@ class NumberField {
   char text_[16];
 };
 
+std::optional<float> asNumber(std::optional<int> value) {
+  return value ? std::optional<float>(static_cast<float>(*value)) : std::nullopt;
+}
+
 size_t clampLength(int written, size_t capacity) {
   if (written < 0) return 0;
   return static_cast<size_t>(written) < capacity ? static_cast<size_t>(written) : capacity - 1;
@@ -51,6 +55,9 @@ size_t serializeReading(const ThermoState& state, uint32_t sequence, char* buffe
   const NumberField ambientC(state.ambient ? std::optional<float>(state.ambient->temperatureC) : std::nullopt, 1);
   const NumberField humidity(state.ambient ? std::optional<float>(state.ambient->humidityPct) : std::nullopt, 0);
   const NumberField distance(state.distanceCm, 1);
+  const NumberField lowerDistance(state.lowerDistanceCm, 1);
+  const NumberField upperOccupancy(asNumber(state.upperOccupancyPct), 0);
+  const NumberField lowerOccupancy(asNumber(state.lowerOccupancyPct), 0);
   const NumberField dewPoint(state.dewPointC, 1);
   const TemperatureSummary& summary = state.temperature;
   const NumberField minC(summary.minC, 2);
@@ -66,12 +73,13 @@ size_t serializeReading(const ThermoState& state, uint32_t sequence, char* buffe
   const int written = std::snprintf(
       buffer, capacity,
       "{\"v\":%d,\"ts\":%s,\"seq\":%lu,\"t_in\":%s,\"t_out\":%s,\"hum\":%s,\"dew_point\":%s,\"dist\":%s,"
-      "\"occupancy\":%d,\"door_open\":%s,\"fan_on\":%s,\"locked\":%s,\"alarm\":%s,\"alarm_reason\":\"%s\","
+      "\"dist_lower\":%s,\"occupancy\":%d,\"occupancy_upper\":%s,\"occupancy_lower\":%s,\"door_open\":%s,"
+      "\"fan_on\":%s,\"locked\":%s,\"alarm\":%s,\"alarm_reason\":\"%s\","
       "\"sensor_error\":%s,\"t_min\":%s,\"t_max\":%s,\"mkt\":%s,\"trend\":%s,\"eta_min\":%s,\"eta_safe_min\":%s,"
       "\"in_range_pct\":%.1f,\"profile\":\"%s\",\"safe_min\":%.1f,\"safe_max\":%.1f,\"uptime\":%lu}",
       SCHEMA_VERSION, SERVER_TIMESTAMP, static_cast<unsigned long>(sequence), insideC.c_str(), ambientC.c_str(),
-      humidity.c_str(), dewPoint.c_str(), distance.c_str(), state.occupancyPct, state.lidOpen ? "true" : "false",
-      state.fanOn ? "true" : "false", state.locked ? "true" : "false",
+      humidity.c_str(), dewPoint.c_str(), distance.c_str(), lowerDistance.c_str(), state.occupancyPct,
+      upperOccupancy.c_str(), lowerOccupancy.c_str(), state.lidOpen ? "true" : "false", state.fanOn ? "true" : "false", state.locked ? "true" : "false",
       state.alarmReason != AlarmReason::Ok ? "true" : "false", alarmReasonCode(state.alarmReason),
       state.insideSensorFault ? "true" : "false", minC.c_str(), maxC.c_str(), mktC.c_str(), trend.c_str(), eta.c_str(),
       etaSafe.c_str(),

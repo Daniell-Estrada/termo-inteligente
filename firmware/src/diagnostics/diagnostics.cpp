@@ -24,6 +24,8 @@ hw::InsideProbe insideProbe(config::pin::INSIDE_PROBE);
 hw::AmbientSensor ambientSensor(config::pin::AMBIENT_SENSOR);
 hw::UltrasonicSensor ultrasonic(config::pin::ULTRASONIC_TRIG, config::pin::ULTRASONIC_ECHO,
                                 config::ULTRASONIC_TIMEOUT_US);
+hw::UltrasonicSensor lowerUltrasonic(config::pin::LOWER_ULTRASONIC_TRIG, config::pin::LOWER_ULTRASONIC_ECHO,
+                                     config::ULTRASONIC_TIMEOUT_US);
 hw::LidSwitch lidSwitch(config::pin::LID_SWITCH, config::LID_OPEN_WHEN_HIGH);
 hw::CardReader cardReader(config::pin::RFID_SS, config::pin::RFID_RST, config::pin::RFID_SCK, config::pin::RFID_MISO,
                           config::pin::RFID_MOSI);
@@ -115,22 +117,26 @@ void testFan() {
   result("FAN", true, "GPIO 26 switched; check visually that it spun");
 }
 
-void testUltrasonic() {
+void testUltrasonic(hw::UltrasonicSensor& sensor, const char* component, const char* wiring) {
   Spread readings;
   for (int i = 0; i < SAMPLES; ++i) {
-    const std::optional<float> distance = ultrasonic.measureCm();
+    const std::optional<float> distance = sensor.measureCm();
     if (distance) readings.add(*distance);
     Serial.printf("  reading %d: %s\n", i + 1, distance ? (String(*distance, 1) + " cm").c_str() : "no echo");
     delay(100);
   }
   if (readings.count == 0) {
-    result("HC-SR04", false, "no echo: check VCC 5V, TRIG->32, ECHO->divider->34");
+    result(component, false, String("no echo: check VCC 5V, ") + wiring);
     return;
   }
-  result("HC-SR04", readings.count == SAMPLES && readings.range() < MAX_DISTANCE_SPREAD_CM,
+  result(component, readings.count == SAMPLES && readings.range() < MAX_DISTANCE_SPREAD_CM,
          String(readings.count) + "/5 echoes, mean " + String(readings.mean(), 1) + " cm, spread " +
              String(readings.range(), 1) + " cm");
 }
+
+void testUpperUltrasonic() { testUltrasonic(ultrasonic, "HC-SR04 upper", "TRIG->32, ECHO->divider->34"); }
+
+void testLowerUltrasonic() { testUltrasonic(lowerUltrasonic, "HC-SR04 lower", "TRIG->14, ECHO->divider->35"); }
 
 void testCardReader() {
   const uint8_t version = cardReader.chipVersion();
@@ -203,7 +209,8 @@ void runAll() {
   testInsideProbe();
   testAmbientSensor();
   testDisplay();
-  testUltrasonic();
+  testUpperUltrasonic();
+  testLowerUltrasonic();
   testCardReader();
   testBuzzer();
   testFan();
@@ -219,13 +226,14 @@ void setup() {
   lidSwitch.begin();
   fan.begin();
   ultrasonic.begin();
+  lowerUltrasonic.begin();
   activeBuzzer.begin();
   cardReader.begin();
   oled.begin();
   insideProbe.begin();
   ambientSensor.begin();
   lockServo.begin();
-  Serial.println("READY. commands: a t h o r v s p b c x u f");
+  Serial.println("READY. commands: a t h o r v s p b c x u l f");
 }
 
 void loop() {
@@ -259,7 +267,10 @@ void loop() {
       testBuzzer();
       break;
     case 'u':
-      testUltrasonic();
+      testUpperUltrasonic();
+      break;
+    case 'l':
+      testLowerUltrasonic();
       break;
     case 'f':
       testCardReader();

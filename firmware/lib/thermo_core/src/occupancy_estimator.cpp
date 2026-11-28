@@ -10,6 +10,10 @@ int OccupancyEstimator::toPercent(float distanceCm, float emptyCm, float fullCm)
   return static_cast<int>((emptyCm - clamped) * 100.0f / (emptyCm - fullCm));
 }
 
+const CompartmentGeometry& OccupancyEstimator::geometry() const {
+  return compartment_ == Compartment::Upper ? settings_.upper : settings_.lower;
+}
+
 void OccupancyEstimator::resetFilter() {
   windowCount_ = 0;
   windowHead_ = 0;
@@ -24,15 +28,18 @@ float OccupancyEstimator::median(float distanceCm) {
   return sorted[windowCount_ / 2];
 }
 
-CapacityChange OccupancyEstimator::update(float distanceCm) {
+void OccupancyEstimator::update(float distanceCm) {
   const float filtered = median(distanceCm);
   distanceCm_ = filtered;
-  percent_ = toPercent(filtered, settings_.emptyDistanceCm - settings_.noiseMarginCm, settings_.fullDistanceCm);
-  if (!high_ && percent_ >= settings_.highPercent) {
+  percent_ = toPercent(filtered, geometry().emptyDistanceCm - settings_.noiseMarginCm, geometry().fullDistanceCm);
+}
+
+CapacityChange CapacityMonitor::update(int percent) {
+  if (!high_ && percent >= settings_.highPercent) {
     high_ = true;
     return CapacityChange::BecameHigh;
   }
-  if (high_ && percent_ < settings_.normalPercent) {
+  if (high_ && percent < settings_.normalPercent) {
     high_ = false;
     return CapacityChange::BecameNormal;
   }

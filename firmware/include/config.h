@@ -12,6 +12,8 @@ constexpr uint8_t INSIDE_PROBE = 4;
 constexpr uint8_t AMBIENT_SENSOR = 15;
 constexpr uint8_t ULTRASONIC_TRIG = 32;
 constexpr uint8_t ULTRASONIC_ECHO = 34;
+constexpr uint8_t LOWER_ULTRASONIC_TRIG = 14;
+constexpr uint8_t LOWER_ULTRASONIC_ECHO = 35;
 constexpr uint8_t LID_SWITCH = 27;
 constexpr uint8_t RFID_SS = 5;
 constexpr uint8_t RFID_RST = 17;
@@ -41,13 +43,15 @@ constexpr bool SERVO_RELEASE_WHEN_UNLOCKED = true;
 constexpr uint16_t SERVO_NUDGE_US = 56;
 constexpr uint32_t SERVO_NUDGE_STEP_MS = 110;
 
-constexpr float EMPTY_BOX_DISTANCE_CM = 16.8f;
+constexpr float EMPTY_BOX_DISTANCE_CM = 11.1f;
 constexpr float FULL_BOX_DISTANCE_CM = 4.0f;
+constexpr float LOWER_EMPTY_DISTANCE_CM = 14.7f;
+constexpr float LOWER_FULL_DISTANCE_CM = 4.0f;
 constexpr uint32_t ULTRASONIC_TIMEOUT_US = 30000;
 
 constexpr uint32_t INSIDE_READ_PERIOD_MS = 1000;
 constexpr uint32_t AMBIENT_READ_PERIOD_MS = 2000;
-constexpr uint32_t DISTANCE_READ_PERIOD_MS = 1000;
+constexpr uint32_t DISTANCE_READ_PERIOD_MS = 500;
 constexpr uint32_t CSV_LOG_PERIOD_MS = 2000;
 constexpr uint32_t DISPLAY_REFRESH_PERIOD_MS = 100;
 constexpr uint32_t DISPLAY_OVERLAY_MS = 2500;
@@ -68,8 +72,8 @@ constexpr uint32_t NETWORK_TASK_IDLE_MS = 50;
 
 inline thermo::ThermoSettings thermoSettings() {
   thermo::ThermoSettings settings{};
-  settings.occupancy.emptyDistanceCm = EMPTY_BOX_DISTANCE_CM;
-  settings.occupancy.fullDistanceCm = FULL_BOX_DISTANCE_CM;
+  settings.occupancy.upper = {EMPTY_BOX_DISTANCE_CM, FULL_BOX_DISTANCE_CM};
+  settings.occupancy.lower = {LOWER_EMPTY_DISTANCE_CM, LOWER_FULL_DISTANCE_CM};
   return settings;
 }
 

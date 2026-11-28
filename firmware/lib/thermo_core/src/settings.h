@@ -32,9 +32,20 @@ struct AccessSettings {
   uint32_t repeatedCardIgnoreMs = 1500;
 };
 
-struct OccupancySettings {
+enum class Compartment { Upper, Lower };
+
+constexpr const char* compartmentCode(Compartment compartment) {
+  return compartment == Compartment::Upper ? "UPPER" : "LOWER";
+}
+
+struct CompartmentGeometry {
   float emptyDistanceCm;
   float fullDistanceCm;
+};
+
+struct OccupancySettings {
+  CompartmentGeometry upper;
+  CompartmentGeometry lower;
   int highPercent = 90;
   int normalPercent = 80;
   int itemChangeMinPercent = 10;

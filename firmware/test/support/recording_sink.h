@@ -28,7 +28,7 @@ class RecordingSink : public thermo::EventSink {
 
 inline thermo::ThermoSettings testSettings() {
   thermo::ThermoSettings settings{};
-  settings.occupancy.emptyDistanceCm = 10.4f;
-  settings.occupancy.fullDistanceCm = 4.0f;
+  settings.occupancy.upper = {10.4f, 4.0f};
+  settings.occupancy.lower = {10.4f, 4.0f};
   return settings;
 }

@@ -55,6 +55,7 @@ export type Profile = (typeof PROFILES)[number];
 const celsius = z.number().nullable().default(null);
 const minutes = z.number().int().nonnegative().nullable().default(null);
 const optionalNumber = z.number().nullable().default(null);
+const optionalPercent = z.number().int().min(0).max(100).nullable().default(null);
 
 export const readingSchema = z.object({
   v: z.literal(SCHEMA_VERSION),
@@ -65,7 +66,10 @@ export const readingSchema = z.object({
   hum: optionalNumber,
   dew_point: celsius,
   dist: optionalNumber,
+  dist_lower: optionalNumber,
   occupancy: z.number().int().min(0).max(100),
+  occupancy_upper: optionalPercent,
+  occupancy_lower: optionalPercent,
   door_open: z.boolean(),
   fan_on: z.boolean(),
   locked: z.boolean(),

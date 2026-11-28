@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 
 #include "sound.h"
 #include "text.h"
@@ -23,7 +24,9 @@ ThermoController::ThermoController(ThermoSettings& settings, TemperatureProfile 
       fan_(settings.temperature),
       alarms_(settings.temperature, settings.alarm, events),
       lock_(settings.access, events),
-      occupancy_(settings.occupancy),
+      upper_{OccupancyEstimator(settings.occupancy, Compartment::Upper), std::nullopt, false, std::nullopt},
+      lower_{OccupancyEstimator(settings.occupancy, Compartment::Lower), std::nullopt, false, std::nullopt},
+      capacity_(settings.occupancy),
       lid_(settings.access.lidDebounceMs),
       stats_(settings.temperature) {
   restoreProfile(profile);
@@ -65,26 +68,49 @@ void ThermoController::onAmbient(std::optional<float> temperatureC, std::optiona
   ambient_.update(temperatureC, humidityPct);
 }
 
-void ThermoController::onDistance(std::optional<float> distanceCm, uint32_t nowMs) {
-  if (!distanceCm || lock_.lidOpen()) return;
-  const CapacityChange change = occupancy_.update(*distanceCm);
-  if (lidClosedAtMs_ && nowMs - *lidClosedAtMs_ >= settings_.occupancy.itemSettleMs) {
-    if (occupancyBeforeOpenPct_) reportItemChange(*occupancyBeforeOpenPct_, occupancy_.percent());
-    lidClosedAtMs_.reset();
-    occupancyBeforeOpenPct_.reset();
+ThermoController::CompartmentTracker& ThermoController::tracker(Compartment compartment) {
+  return compartment == Compartment::Upper ? upper_ : lower_;
+}
+
+int ThermoController::overallOccupancyPct() const {
+  int total = 0;
+  int measured = 0;
+  for (const CompartmentTracker* compartment : {&upper_, &lower_}) {
+    if (const std::optional<int> percent = compartment->stablePct) {
+      total += *percent;
+      ++measured;
+    }
   }
+  return measured == 0 ? 0 : total / measured;
+}
+
+void ThermoController::onDistance(Compartment compartment, std::optional<float> distanceCm, uint32_t nowMs) {
+  if (!distanceCm || lock_.lidOpen()) return;
+  CompartmentTracker& current = tracker(compartment);
+  current.estimator.update(*distanceCm);
+  if (!current.estimator.windowFull()) return;
+  current.stablePct = current.estimator.percent();
+  const bool settled = lidClosedAtMs_ && nowMs - *lidClosedAtMs_ >= settings_.occupancy.itemSettleMs;
+  if (current.settlePending && settled) {
+    if (current.beforeOpenPct) reportItemChange(compartment, *current.beforeOpenPct, *current.estimator.percent());
+    current.settlePending = false;
+    current.beforeOpenPct.reset();
+  }
+  const int overall = overallOccupancyPct();
+  const CapacityChange change = capacity_.update(overall);
   if (change == CapacityChange::None) return;
   char detail[EVENT_DETAIL_SIZE];
-  std::snprintf(detail, sizeof(detail), "%d%%", occupancy_.percent());
+  std::snprintf(detail, sizeof(detail), "%d%%", overall);
   events_.publish(makeEvent(change == CapacityChange::BecameHigh ? EventType::CapacityHigh : EventType::CapacityNormal,
                             detail));
 }
 
-void ThermoController::reportItemChange(int previousPct, int currentPct) {
+void ThermoController::reportItemChange(Compartment compartment, int previousPct, int currentPct) {
   const int delta = currentPct - previousPct;
   if (std::abs(delta) < settings_.occupancy.itemChangeMinPercent) return;
   char detail[EVENT_DETAIL_SIZE];
-  std::snprintf(detail, sizeof(detail), "%.20s %+d%%", openedBy_, std::clamp(delta, -100, 100));
+  std::snprintf(detail, sizeof(detail), "%.16s %+d%% %s", openedBy_, std::clamp(delta, -100, 100),
+                compartmentCode(compartment));
   events_.publish(makeEvent(delta > 0 ? EventType::ItemAdded : EventType::ItemRemoved, detail));
 }
 
@@ -125,12 +151,20 @@ void ThermoController::onCommand(const Command& command, uint32_t nowMs) {
 void ThermoController::trackLidTransitions(uint32_t nowMs) {
   const bool open = lock_.lidOpen();
   if (open && !wasLidOpen_) {
-    occupancyBeforeOpenPct_ = occupancy_.distanceCm() ? std::optional<int>(occupancy_.percent()) : std::nullopt;
+    for (CompartmentTracker* compartment : {&upper_, &lower_}) {
+      if (!compartment->settlePending || !compartment->beforeOpenPct) {
+        compartment->beforeOpenPct = compartment->stablePct;
+      }
+      compartment->settlePending = false;
+    }
     copyText(openedBy_, sizeof(openedBy_), lock_.openedWithoutPermission() ? UNKNOWN_USER : lock_.lastUser());
     lidClosedAtMs_.reset();
   } else if (!open && wasLidOpen_) {
     lidClosedAtMs_ = nowMs;
-    occupancy_.resetFilter();
+    for (CompartmentTracker* compartment : {&upper_, &lower_}) {
+      compartment->estimator.resetFilter();
+      compartment->settlePending = true;
+    }
   }
   wasLidOpen_ = open;
 }
@@ -161,8 +195,11 @@ void ThermoController::refreshState(uint32_t nowMs) {
   state_.ambient = ambient_.current();
   state_.dewPointC =
       state_.ambient ? dewPointC(state_.ambient->temperatureC, state_.ambient->humidityPct) : std::nullopt;
-  state_.distanceCm = occupancy_.distanceCm();
-  state_.occupancyPct = occupancy_.percent();
+  state_.distanceCm = upper_.estimator.distanceCm();
+  state_.lowerDistanceCm = lower_.estimator.distanceCm();
+  state_.upperOccupancyPct = upper_.stablePct;
+  state_.lowerOccupancyPct = lower_.stablePct;
+  state_.occupancyPct = overallOccupancyPct();
   state_.lidOpen = lock_.lidOpen();
   state_.lidOpenForMs = lock_.lidOpenForMs(nowMs);
   state_.fanOn = fan_.demand() && !lock_.lidOpen();

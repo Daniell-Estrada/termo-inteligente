@@ -20,6 +20,9 @@ static ThermoState sampleState() {
   state.insideC = 5.12f;
   state.ambient = thermo::AmbientReading{24.0f, 61.0f};
   state.distanceCm = 8.9f;
+  state.lowerDistanceCm = 12.4f;
+  state.upperOccupancyPct = 30;
+  state.lowerOccupancyPct = 16;
   state.occupancyPct = 23;
   state.locked = true;
   state.alarmReason = AlarmReason::Ok;
@@ -53,6 +56,10 @@ void test_reading_has_contract_fields() {
   TEST_ASSERT_EQUAL(7, document["seq"].as<int>());
   TEST_ASSERT_EQUAL_FLOAT(5.12f, document["t_in"].as<float>());
   TEST_ASSERT_EQUAL(61, document["hum"].as<int>());
+  TEST_ASSERT_EQUAL_FLOAT(12.4f, document["dist_lower"].as<float>());
+  TEST_ASSERT_EQUAL(23, document["occupancy"].as<int>());
+  TEST_ASSERT_EQUAL(30, document["occupancy_upper"].as<int>());
+  TEST_ASSERT_EQUAL(16, document["occupancy_lower"].as<int>());
   TEST_ASSERT_TRUE(document["locked"].as<bool>());
   TEST_ASSERT_EQUAL_STRING("OK", document["alarm_reason"].as<const char*>());
   TEST_ASSERT_EQUAL_STRING("COLD_CHAIN", document["profile"].as<const char*>());
@@ -65,6 +72,8 @@ void test_reading_uses_null_for_missing_sensors() {
   state.insideSensorFault = true;
   state.ambient.reset();
   state.distanceCm.reset();
+  state.lowerDistanceCm.reset();
+  state.lowerOccupancyPct.reset();
   state.alarmReason = AlarmReason::SensorFault;
   char json[thermo::READING_JSON_SIZE];
   thermo::serializeReading(state, 8, json, sizeof(json));
@@ -73,6 +82,8 @@ void test_reading_uses_null_for_missing_sensors() {
   TEST_ASSERT_TRUE(document["t_in"].isNull());
   TEST_ASSERT_TRUE(document["t_out"].isNull());
   TEST_ASSERT_TRUE(document["dist"].isNull());
+  TEST_ASSERT_TRUE(document["dist_lower"].isNull());
+  TEST_ASSERT_TRUE(document["occupancy_lower"].isNull());
   TEST_ASSERT_TRUE(document["alarm"].as<bool>());
   TEST_ASSERT_EQUAL_STRING("SENSOR_FAULT", document["alarm_reason"].as<const char*>());
   writeFixture("reading_sensor_fault.json", json);

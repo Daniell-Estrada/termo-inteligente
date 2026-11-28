@@ -24,6 +24,9 @@ struct ThermoState {
   std::optional<AmbientReading> ambient;
   std::optional<float> dewPointC;
   std::optional<float> distanceCm;
+  std::optional<float> lowerDistanceCm;
+  std::optional<int> upperOccupancyPct;
+  std::optional<int> lowerOccupancyPct;
   int occupancyPct;
   bool lidOpen;
   uint32_t lidOpenForMs;
@@ -52,7 +55,7 @@ class ThermoController {
   void restoreProfile(TemperatureProfile profile);
   void onInsideTemperature(std::optional<float> insideC, uint32_t nowMs);
   void onAmbient(std::optional<float> temperatureC, std::optional<float> humidityPct);
-  void onDistance(std::optional<float> distanceCm, uint32_t nowMs);
+  void onDistance(Compartment compartment, std::optional<float> distanceCm, uint32_t nowMs);
   void onCard(const char* uid, uint32_t nowMs);
   void onCommand(const Command& command, uint32_t nowMs);
   void update(bool lidOpenRaw, uint32_t nowMs);
@@ -63,7 +66,16 @@ class ThermoController {
  private:
   void refreshState(uint32_t nowMs);
   void trackLidTransitions(uint32_t nowMs);
-  void reportItemChange(int previousPct, int currentPct);
+  void reportItemChange(Compartment compartment, int previousPct, int currentPct);
+  int overallOccupancyPct() const;
+
+  struct CompartmentTracker {
+    OccupancyEstimator estimator;
+    std::optional<int> beforeOpenPct;
+    bool settlePending = false;
+    std::optional<int> stablePct;
+  };
+  CompartmentTracker& tracker(Compartment compartment);
   uint16_t soundAt(uint32_t nowMs) const;
 
   ThermoSettings& settings_;
@@ -73,14 +85,15 @@ class ThermoController {
   HysteresisController fan_;
   AlarmManager alarms_;
   LockStateMachine lock_;
-  OccupancyEstimator occupancy_;
+  CompartmentTracker upper_;
+  CompartmentTracker lower_;
+  CapacityMonitor capacity_;
   AmbientFilter ambient_;
   Debouncer lid_;
   TemperatureStats stats_;
   std::optional<float> insideC_;
   bool insideSensorFault_ = false;
   bool wasLidOpen_ = false;
-  std::optional<int> occupancyBeforeOpenPct_;
   std::optional<uint32_t> lidClosedAtMs_;
   char openedBy_[COMMAND_SOURCE_SIZE] = "";
   char lastCardUid_[EVENT_DETAIL_SIZE] = "";

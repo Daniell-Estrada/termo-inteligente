@@ -28,6 +28,14 @@ std::optional<float> insideOf(const thermo::ThermoState& state) {
   return state.insideSensorFault ? std::nullopt : state.insideC;
 }
 
+void formatCompartment(char* buffer, size_t capacity, std::optional<int> percent) {
+  if (percent) {
+    std::snprintf(buffer, capacity, es::telegram::STATUS_COMPARTMENT_FORMAT, *percent);
+  } else {
+    thermo::copyText(buffer, capacity, es::telegram::STATUS_COMPARTMENT_UNKNOWN);
+  }
+}
+
 std::optional<float> ambientOf(const thermo::ThermoState& state) {
   return state.ambient ? std::optional<float>(state.ambient->temperatureC) : std::nullopt;
 }
@@ -70,7 +78,27 @@ void describeSource(const char* source, char* buffer, size_t capacity) {
   }
 }
 
-bool describeItemChange(const char* detail, bool added, char* buffer, size_t capacity) {
+const char* compartmentPhrase(const char* code, bool added) {
+  namespace t = es::telegram;
+  if (std::strcmp(code, thermo::compartmentCode(thermo::Compartment::Upper)) == 0) {
+    return added ? t::ITEM_INTO_UPPER : t::ITEM_IN_UPPER;
+  }
+  if (std::strcmp(code, thermo::compartmentCode(thermo::Compartment::Lower)) == 0) {
+    return added ? t::ITEM_INTO_LOWER : t::ITEM_IN_LOWER;
+  }
+  return nullptr;
+}
+
+bool describeItemChange(const char* rawDetail, bool added, char* buffer, size_t capacity) {
+  char detail[thermo::EVENT_DETAIL_SIZE];
+  thermo::copyText(detail, sizeof(detail), rawDetail);
+  const char* where = "";
+  if (char* last = std::strrchr(detail, ' ')) {
+    if (const char* phrase = compartmentPhrase(last + 1, added)) {
+      where = phrase;
+      *last = '\0';
+    }
+  }
   const char* space = std::strrchr(detail, ' ');
   if (space == nullptr) return false;
   char person[thermo::EVENT_DETAIL_SIZE];
@@ -78,7 +106,7 @@ bool describeItemChange(const char* detail, bool added, char* buffer, size_t cap
   const int amount = std::abs(std::atoi(space + 1));
   const char* who = std::strcmp(person, "?") == 0 ? es::telegram::UNKNOWN_PERSON : person;
   std::snprintf(buffer, capacity, added ? es::telegram::ITEM_ADDED_BY_FORMAT : es::telegram::ITEM_REMOVED_BY_FORMAT, who,
-                amount);
+                where, amount);
   return true;
 }
 
@@ -170,7 +198,11 @@ void telegramStatus(const thermo::ThermoState& state, char* buffer, size_t capac
   } else {
     message.add("%s", t::STATUS_AMBIENT_UNKNOWN);
   }
-  message.add(t::STATUS_OCCUPANCY_FORMAT, state.occupancyPct);
+  char upper[16];
+  char lower[16];
+  formatCompartment(upper, sizeof(upper), state.upperOccupancyPct);
+  formatCompartment(lower, sizeof(lower), state.lowerOccupancyPct);
+  message.add(t::STATUS_OCCUPANCY_FORMAT, state.occupancyPct, upper, lower);
   message.add(t::STATUS_LID_FORMAT, state.lidOpen ? t::OPEN : t::CLOSED, state.locked ? t::LOCKED : t::UNLOCKED);
   message.add(t::STATUS_FAN_FORMAT, state.fanOn ? t::ON : t::OFF);
   message.add(t::STATUS_PROFILE_FORMAT, profileTelegramLabel(state.profile));

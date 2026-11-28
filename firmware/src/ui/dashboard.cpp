@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "icons.h"
@@ -17,6 +18,8 @@ namespace ui {
 namespace {
 
 namespace s = es::oled;
+constexpr int16_t ITEM_TEXT_X = 40;
+constexpr size_t ITEM_NAME_CHARS = 14;
 using icons::OFF;
 using icons::ON;
 
@@ -42,6 +45,35 @@ void formatTemperature(char* buffer, size_t capacity, const thermo::ThermoState&
     std::snprintf(buffer, capacity, s::TEMPERATURE_FORMAT, static_cast<double>(*state.insideC));
   } else {
     thermo::copyText(buffer, capacity, s::TEMPERATURE_UNKNOWN);
+  }
+}
+
+Dashboard::ItemChange parseItemChange(const char* detail) {
+  Dashboard::ItemChange change{};
+  change.compartment = thermo::Compartment::Upper;
+  char text[thermo::EVENT_DETAIL_SIZE];
+  thermo::copyText(text, sizeof(text), detail);
+  char* last = std::strrchr(text, ' ');
+  if (last != nullptr && std::strcmp(last + 1, thermo::compartmentCode(thermo::Compartment::Lower)) == 0) {
+    change.compartment = thermo::Compartment::Lower;
+    *last = '\0';
+  } else if (last != nullptr && std::strcmp(last + 1, thermo::compartmentCode(thermo::Compartment::Upper)) == 0) {
+    *last = '\0';
+  }
+  char* amount = std::strrchr(text, ' ');
+  if (amount != nullptr) {
+    change.deltaPct = std::atoi(amount + 1);
+    *amount = '\0';
+  }
+  thermo::copyText(change.who, sizeof(change.who), std::strcmp(text, "?") == 0 ? s::ITEM_UNKNOWN_PERSON : text);
+  return change;
+}
+
+void formatCompartment(char* buffer, size_t capacity, std::optional<int> percent) {
+  if (percent) {
+    std::snprintf(buffer, capacity, s::COMPARTMENT_PERCENT_FORMAT, *percent);
+  } else {
+    thermo::copyText(buffer, capacity, s::COMPARTMENT_UNKNOWN);
   }
 }
 
@@ -76,11 +108,19 @@ void Dashboard::publish(const thermo::Event& event) {
       showOverlay(Overlay::SafeRange, event.detail);
       break;
     case EventType::ItemRemoved:
-      showOverlay(Overlay::ItemRemoved, event.detail);
+    case EventType::ItemAdded: {
+      const Overlay overlay = event.type == EventType::ItemAdded ? Overlay::ItemAdded : Overlay::ItemRemoved;
+      const bool itemShowing = (overlay_ == Overlay::ItemAdded || overlay_ == Overlay::ItemRemoved) &&
+                               millis() - overlayStartedAtMs_ < timing_.overlayMs;
+      if (itemShowing) {
+        pendingItemOverlay_ = overlay;
+        pendingItem_ = parseItemChange(event.detail);
+      } else {
+        showOverlay(overlay, event.detail);
+        item_ = parseItemChange(event.detail);
+      }
       break;
-    case EventType::ItemAdded:
-      showOverlay(Overlay::ItemAdded, event.detail);
-      break;
+    }
     case EventType::ProfileChanged:
       showOverlay(Overlay::Profile, "");
       break;
@@ -127,9 +167,15 @@ void Dashboard::drawHeader(const char* title, int page) {
 void Dashboard::render(const thermo::ThermoState& state, const net::NetworkSnapshot& network, uint32_t nowMs) {
   if (!display_.ready()) return;
   display_.clear();
+  if (pendingItemOverlay_ != Overlay::None && nowMs - overlayStartedAtMs_ >= timing_.overlayMs) {
+    showOverlay(pendingItemOverlay_, "");
+    item_ = pendingItem_;
+    pendingItemOverlay_ = Overlay::None;
+  }
   const uint32_t overlayElapsed = nowMs - overlayStartedAtMs_;
   profileShown_ = state.profile;
   if (overlay_ != Overlay::None && overlayElapsed < timing_.overlayMs) {
+    startItemOverlay(state);
     drawOverlay(overlayElapsed);
   } else if (state.alarmReason != thermo::AlarmReason::Ok) {
     overlay_ = Overlay::None;
@@ -204,16 +250,9 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
       break;
     }
     case Overlay::ItemRemoved:
-    case Overlay::ItemAdded: {
-      const bool removed = overlay_ == Overlay::ItemRemoved;
-      icons::box(g, 20, 26, 24, 20, removed ? 30 : 70);
-      const int16_t travel = static_cast<int16_t>(14 * progress);
-      const int16_t y = removed ? 22 - travel : 8 + travel;
-      g.fillRect(28, y, 8, 6, ON);
-      printAt(56, 18, 2, removed ? s::ITEM_REMOVED_TITLE : s::ITEM_ADDED_TITLE);
-      printAt(56, 40, 1, overlayDetail_);
+    case Overlay::ItemAdded:
+      drawItemOverlay(progress);
       break;
-    }
     case Overlay::LockedBy: {
       icons::padlock(g, 64, PADLOCK_TOP, static_cast<int16_t>(PADLOCK_LIFT * (1.0f - progress)));
       std::snprintf(line, sizeof(line), s::LOCKED_BY_FORMAT, overlayDetail_);
@@ -230,6 +269,33 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
     case Overlay::None:
       break;
   }
+}
+
+void Dashboard::startItemOverlay(const thermo::ThermoState& state) {
+  if ((overlay_ != Overlay::ItemAdded && overlay_ != Overlay::ItemRemoved) || item_.resolved) return;
+  const std::optional<int> current =
+      item_.compartment == thermo::Compartment::Upper ? state.upperOccupancyPct : state.lowerOccupancyPct;
+  item_.toPct = current.value_or(0);
+  item_.fromPct = std::clamp(item_.toPct - item_.deltaPct, 0, 100);
+  item_.resolved = true;
+}
+
+void Dashboard::drawItemOverlay(float progress) {
+  Adafruit_GFX& g = display_.canvas();
+  const bool removed = overlay_ == Overlay::ItemRemoved;
+  const float level = static_cast<float>(item_.fromPct) + static_cast<float>(item_.toPct - item_.fromPct) * progress;
+  icons::box(g, 4, 28, 26, 30, static_cast<int>(level + 0.5f));
+  const int16_t travel = static_cast<int16_t>(18 * progress);
+  const int16_t y = removed ? 26 - travel : 4 + travel;
+  if (removed || progress < 1.0f) g.fillRect(12, y, 10, 7, ON);
+  printAt(ITEM_TEXT_X, 4, 2, removed ? s::ITEM_REMOVED_TITLE : s::ITEM_ADDED_TITLE);
+  printAt(ITEM_TEXT_X, 26, 1, item_.compartment == thermo::Compartment::Upper ? s::ITEM_UPPER_LABEL : s::ITEM_LOWER_LABEL);
+  char line[LINE];
+  std::snprintf(line, sizeof(line), s::ITEM_CHANGE_FORMAT, item_.fromPct, item_.toPct);
+  printAt(ITEM_TEXT_X, 38, 1, line);
+  char who[ITEM_NAME_CHARS + 1];
+  thermo::copyText(who, sizeof(who), item_.who);
+  printAt(ITEM_TEXT_X, 52, 1, who);
 }
 
 void Dashboard::drawAlarm(const thermo::ThermoState& state, uint32_t nowMs) {
@@ -404,7 +470,13 @@ void Dashboard::drawAmbientPage(const thermo::ThermoState& state) {
   }
   icons::box(g, 96, 20, 26, 28, state.occupancyPct);
   std::snprintf(line, sizeof(line), s::OCCUPANCY_LABEL_FORMAT, state.occupancyPct);
-  printAt(0, 55, 1, line);
+  printAt(0, 47, 1, line);
+  char upper[8];
+  char lower[8];
+  formatCompartment(upper, sizeof(upper), state.upperOccupancyPct);
+  formatCompartment(lower, sizeof(lower), state.lowerOccupancyPct);
+  std::snprintf(line, sizeof(line), s::COMPARTMENTS_FORMAT, upper, lower);
+  printAt(0, 56, 1, line);
 }
 
 void Dashboard::drawQualityPage(const thermo::ThermoState& state) {

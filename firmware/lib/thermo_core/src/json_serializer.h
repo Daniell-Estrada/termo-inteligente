@@ -8,7 +8,7 @@
 
 namespace thermo {
 
-constexpr size_t READING_JSON_SIZE = 512;
+constexpr size_t READING_JSON_SIZE = 640;
 constexpr size_t EVENT_JSON_SIZE = 160;
 
 size_t serializeReading(const ThermoState& state, uint32_t sequence, char* buffer, size_t capacity);

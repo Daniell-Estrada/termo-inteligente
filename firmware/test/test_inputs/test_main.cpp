@@ -8,7 +8,9 @@
 using thermo::AmbientFilter;
 using thermo::AuthorizedCard;
 using thermo::CapacityChange;
+using thermo::CapacityMonitor;
 using thermo::CardAuthorizer;
+using thermo::Compartment;
 using thermo::Debouncer;
 using thermo::OccupancyEstimator;
 using thermo::OccupancySettings;
@@ -58,28 +60,49 @@ void test_occupancy_percent_is_clamped() {
   TEST_ASSERT_EQUAL(50, OccupancyEstimator::toPercent(7.2f, 10.4f, 4.0f));
 }
 
-void test_occupancy_capacity_hysteresis() {
-  OccupancySettings settings{10.4f, 4.0f};
-  OccupancyEstimator occupancy(settings);
-  TEST_ASSERT_EQUAL(CapacityChange::BecameHigh, occupancy.update(4.2f));
-  TEST_ASSERT_EQUAL(CapacityChange::None, occupancy.update(4.6f));
-  TEST_ASSERT_EQUAL(CapacityChange::None, occupancy.update(4.6f));
-  occupancy.resetFilter();
-  TEST_ASSERT_EQUAL(CapacityChange::BecameNormal, occupancy.update(6.0f));
+OccupancySettings occupancySettings() {
+  OccupancySettings settings{};
+  settings.upper = {10.4f, 4.0f};
+  settings.lower = {20.0f, 5.0f};
+  return settings;
+}
+
+void test_capacity_monitor_hysteresis() {
+  const OccupancySettings settings = occupancySettings();
+  CapacityMonitor capacity(settings);
+  TEST_ASSERT_EQUAL(CapacityChange::BecameHigh, capacity.update(95));
+  TEST_ASSERT_EQUAL(CapacityChange::None, capacity.update(85));
+  TEST_ASSERT_EQUAL(CapacityChange::None, capacity.update(85));
+  TEST_ASSERT_EQUAL(CapacityChange::BecameNormal, capacity.update(70));
+}
+
+void test_occupancy_has_no_percent_before_first_reading() {
+  const OccupancySettings settings = occupancySettings();
+  OccupancyEstimator occupancy(settings, Compartment::Upper);
+  TEST_ASSERT_FALSE(occupancy.percent().has_value());
+  occupancy.update(7.2f);
+  TEST_ASSERT_TRUE(occupancy.percent().has_value());
+}
+
+void test_occupancy_uses_the_compartment_geometry() {
+  const OccupancySettings settings = occupancySettings();
+  OccupancyEstimator lower(settings, Compartment::Lower);
+  lower.update(11.75f);
+  TEST_ASSERT_EQUAL(50, *lower.percent());
 }
 
 void test_occupancy_ignores_echo_noise_near_empty() {
-  OccupancySettings settings{10.4f, 4.0f};
-  OccupancyEstimator occupancy(settings);
+  const OccupancySettings settings = occupancySettings();
+  OccupancyEstimator occupancy(settings, Compartment::Upper);
   for (float reading : {10.7f, 9.4f, 9.4f, 10.7f, 9.4f}) occupancy.update(reading);
-  TEST_ASSERT_EQUAL(0, occupancy.percent());
+  TEST_ASSERT_EQUAL(0, *occupancy.percent());
 }
 
 void test_occupancy_median_rejects_single_spike() {
-  OccupancySettings settings{10.4f, 4.0f};
-  OccupancyEstimator occupancy(settings);
+  const OccupancySettings settings = occupancySettings();
+  OccupancyEstimator occupancy(settings, Compartment::Upper);
   for (float reading : {10.4f, 10.4f, 4.0f, 10.4f, 10.4f}) occupancy.update(reading);
-  TEST_ASSERT_EQUAL(0, occupancy.percent());
+  TEST_ASSERT_EQUAL(0, *occupancy.percent());
   TEST_ASSERT_EQUAL_FLOAT(10.4f, *occupancy.distanceCm());
 }
 
@@ -98,7 +121,9 @@ int main() {
   RUN_TEST(test_ambient_filter_accepts_very_dry_hot_air);
   RUN_TEST(test_ambient_filter_faults_after_five_failures);
   RUN_TEST(test_occupancy_percent_is_clamped);
-  RUN_TEST(test_occupancy_capacity_hysteresis);
+  RUN_TEST(test_capacity_monitor_hysteresis);
+  RUN_TEST(test_occupancy_has_no_percent_before_first_reading);
+  RUN_TEST(test_occupancy_uses_the_compartment_geometry);
   RUN_TEST(test_occupancy_ignores_echo_noise_near_empty);
   RUN_TEST(test_occupancy_median_rejects_single_spike);
   RUN_TEST(test_card_authorizer_matches_ignoring_case);

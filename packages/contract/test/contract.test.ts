@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   commandSchema,
   confirmsCommand,
+  DEMO_HISTORY_PERIOD_MS,
   demoHistory,
   demoReading,
   es,
@@ -43,6 +44,26 @@ describe('firmware fixtures', () => {
     expect(parsed.t_in).toBeNull();
     expect(parsed.eta_safe_min).toBeNull();
     expect(parsed.dist).toBeNull();
+    expect(parsed.dist_lower).toBeNull();
+    expect(parsed.occupancy_lower).toBeNull();
+  });
+
+  it('reads compartment occupancy from the firmware reading', () => {
+    const parsed = readingSchema.parse(storedByFirebase(fixture('reading.json')));
+    expect(parsed.occupancy_upper).toBe(30);
+    expect(parsed.occupancy_lower).toBe(16);
+    expect(parsed.dist_lower).toBe(12.4);
+  });
+
+  it('accepts readings stored before the lower compartment sensor existed', () => {
+    const older = Object.fromEntries(
+      Object.entries(storedByFirebase(fixture('reading.json'))).filter(
+        ([key]) => !['dist_lower', 'occupancy_upper', 'occupancy_lower'].includes(key),
+      ),
+    );
+    const parsed = readingSchema.parse(older);
+    expect(parsed.occupancy_upper).toBeNull();
+    expect(parsed.occupancy_lower).toBeNull();
   });
 
   it('accepts the event the firmware serializes', () => {
@@ -108,6 +129,16 @@ describe('history metrics', () => {
     expect(timeInRangePercent(series)).toBeCloseTo(75);
   });
 
+  it('leaves periods without readings out of time in range', () => {
+    const series = [
+      reading({ ts: 0, t_in: 5 }),
+      reading({ ts: 30_000, t_in: 9 }),
+      reading({ ts: 40_000, t_in: 5 }),
+      reading({ ts: 10_000_000, t_in: 5 }),
+    ];
+    expect(timeInRangePercent(series)).toBeCloseTo(75);
+  });
+
   it('counts missing sequence numbers for the IoT loss test', () => {
     const series = [1, 2, 5, 6].map((seq) => reading({ seq }));
     expect(missingSequenceCount(series)).toBe(2);
@@ -125,7 +156,7 @@ describe('history metrics', () => {
   });
 
   it('parses Firebase collections in key order and skips invalid entries', () => {
-    const history = demoHistory(100_000, 'CONTROLLED_ROOM', 2, 0);
+    const history = demoHistory(100_000, 'CONTROLLED_ROOM', DEMO_HISTORY_PERIOD_MS, 0);
     const raw = { b: history[1], a: history[0], c: { broken: true } };
     const parsed = parseCollection(readingSchema, raw);
     expect(parsed.map((entry) => entry.id)).toEqual(['a', 'b']);
@@ -140,6 +171,12 @@ describe('Spanish descriptions', () => {
     );
     expect(es.describeEventDetail({ type: 'ITEM_REMOVED', detail: 'Daniell -20%' })).toBe('Daniell retiró 20 %');
     expect(es.describeEventDetail({ type: 'ITEM_ADDED', detail: '? +34%' })).toBe('Alguien sin permiso ingresó 34 %');
+    expect(es.describeEventDetail({ type: 'ITEM_ADDED', detail: 'Daniell +50% UPPER' })).toBe(
+      'Daniell ingresó 50 % (arriba)',
+    );
+    expect(es.describeEventDetail({ type: 'ITEM_REMOVED', detail: '? -61% LOWER' })).toBe(
+      'Alguien sin permiso retiró 61 % (abajo)',
+    );
     expect(es.describeEventDetail({ type: 'ALARM_RAISED', detail: 'TEMP_HIGH' })).toBe('Temperatura alta');
   });
 

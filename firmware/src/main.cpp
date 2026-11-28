@@ -40,6 +40,9 @@ hw::InsideProbe insideProbe(config::pin::INSIDE_PROBE);
 hw::AmbientSensor ambientSensor(config::pin::AMBIENT_SENSOR);
 hw::UltrasonicSensor ultrasonic(config::pin::ULTRASONIC_TRIG, config::pin::ULTRASONIC_ECHO,
                                 config::ULTRASONIC_TIMEOUT_US);
+hw::UltrasonicSensor lowerUltrasonic(config::pin::LOWER_ULTRASONIC_TRIG, config::pin::LOWER_ULTRASONIC_ECHO,
+                                     config::ULTRASONIC_TIMEOUT_US);
+thermo::Compartment nextCompartment = thermo::Compartment::Upper;
 hw::LidSwitch lidSwitch(config::pin::LID_SWITCH, config::LID_OPEN_WHEN_HIGH);
 hw::CardReader cardReader(config::pin::RFID_SS, config::pin::RFID_RST, config::pin::RFID_SCK, config::pin::RFID_MISO,
                           config::pin::RFID_MOSI);
@@ -93,6 +96,8 @@ bool probeAmbient() {
 
 bool probeUltrasonic() { return ultrasonic.measureCm().has_value(); }
 
+bool probeLowerUltrasonic() { return lowerUltrasonic.measureCm().has_value(); }
+
 bool probeCardReader() { return hw::CardReader::isChipVersionValid(cardReader.chipVersion()); }
 
 bool probeFan() {
@@ -113,6 +118,7 @@ bool probeBuzzer() { return true; }
 const ui::SelfTestItem SELF_TEST[] = {
     {ui::es::oled::PART_DISPLAY, probeDisplay},     {ui::es::oled::PART_PROBE, probeInside},
     {ui::es::oled::PART_AMBIENT, probeAmbient},     {ui::es::oled::PART_ULTRASONIC, probeUltrasonic},
+    {ui::es::oled::PART_LOWER_ULTRASONIC, probeLowerUltrasonic},
     {ui::es::oled::PART_RFID, probeCardReader},     {ui::es::oled::PART_FAN, probeFan},
     {ui::es::oled::PART_SERVO, probeServo},         {ui::es::oled::PART_BUZZER, probeBuzzer},
 };
@@ -121,6 +127,7 @@ constexpr size_t SELF_TEST_COUNT = sizeof(SELF_TEST) / sizeof(SELF_TEST[0]);
 void beginHardware() {
   lidSwitch.begin();
   ultrasonic.begin();
+  lowerUltrasonic.begin();
   fan.begin();
   lockServo.begin();
   buzzer.begin();
@@ -142,13 +149,20 @@ void runBootSequence() {
   events.publish(thermo::makeEvent(thermo::EventType::SelfTest, detail));
 }
 
+void readNextCompartment(uint32_t now) {
+  const bool upper = nextCompartment == thermo::Compartment::Upper;
+  hw::UltrasonicSensor& sensor = upper ? ultrasonic : lowerUltrasonic;
+  controller.onDistance(nextCompartment, sensor.measureCm(), now);
+  nextCompartment = upper ? thermo::Compartment::Lower : thermo::Compartment::Upper;
+}
+
 void readSensors(uint32_t now) {
   if (insideTimer.due(now)) controller.onInsideTemperature(insideProbe.readAndRequestNext(), now);
   if (ambientTimer.due(now)) {
     const hw::AmbientSample sample = ambientSensor.read();
     controller.onAmbient(sample.temperatureC, sample.humidityPct);
   }
-  if (distanceTimer.due(now) && !controller.state().lidOpen) controller.onDistance(ultrasonic.measureCm(), now);
+  if (distanceTimer.due(now) && !controller.state().lidOpen) readNextCompartment(now);
 }
 
 void readAccessInputs(uint32_t now) {

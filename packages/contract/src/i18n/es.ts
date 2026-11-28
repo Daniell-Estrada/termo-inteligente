@@ -71,11 +71,18 @@ function describeSource(source: string): string {
   return source;
 }
 
+const COMPARTMENT_PHRASE: Record<string, string> = {
+  UPPER: ' (arriba)',
+  LOWER: ' (abajo)',
+};
+
 function describeItemChange(detail: string, verb: string): string {
-  const match = /^(.*) ([+-])(\d+)%$/.exec(detail);
+  const match = /^(.*) ([+-])(\d+)%(?: (UPPER|LOWER))?$/.exec(detail);
   if (!match) return detail;
-  const [, user, , amount] = match;
-  return user === '?' ? `Alguien sin permiso ${verb} ${amount} %` : `${user} ${verb} ${amount} %`;
+  const [, user, , amount, compartment] = match;
+  const where = compartment ? (COMPARTMENT_PHRASE[compartment] ?? '') : '';
+  const who = user === '?' ? 'Alguien sin permiso' : user;
+  return `${who} ${verb} ${amount} %${where}`;
 }
 
 function isProfile(value: string): value is Profile {
@@ -135,6 +142,10 @@ export const ui = {
     humidity: 'Humedad',
     dewPoint: 'Punto de rocío',
     occupancy: 'Ocupación',
+    upperCompartment: 'Compartimento superior',
+    lowerCompartment: 'Compartimento inferior',
+    compartments: (upper: number | null, lower: number | null) =>
+      `Arriba ${formatPercent(upper)}, abajo ${formatPercent(lower)}`,
     lid: 'Tapa',
     lock: 'Cerradura',
     fan: 'Ventilador',
@@ -154,7 +165,7 @@ export const ui = {
     leavesRangeIn: (minutes: number) => `Sale de rango en ~${formatDuration(minutes)}`,
     entersRangeIn: (minutes: number) => `Entra al rango en ~${formatDuration(minutes)}`,
     updatedAgo: (seconds: number) => (seconds < 5 ? 'Actualizado ahora' : `Actualizado hace ${seconds} s`),
-    uptime: (seconds: number) => `Encendido hace ${formatDuration(Math.floor(seconds / 60))}`,
+    uptime: (seconds: number) => `Termo en marcha hace ${formatDuration(Math.floor(seconds / 60))}`,
   },
   history: {
     title: 'Temperatura interior',
@@ -209,4 +220,8 @@ export function formatTimeAgo(elapsedMs: number): string {
 
 export function formatCelsius(value: number | null, decimals = 1): string {
   return value === null ? '--' : `${value.toFixed(decimals)} °C`;
+}
+
+export function formatPercent(value: number | null): string {
+  return value === null ? '--' : `${value} %`;
 }

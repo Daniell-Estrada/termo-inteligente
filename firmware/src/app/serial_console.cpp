@@ -17,7 +17,7 @@ constexpr SerialKeyword KEYWORDS[] = {
 };
 constexpr const char* CSV_HEADER =
     "t_s,t_in_c,t_out_c,hum_pct,dist_cm,occupancy_pct,door_open,fan_on,locked,alarm,alarm_reason,safe_min_c,"
-    "safe_max_c";
+    "safe_max_c,dist_lower_cm,occupancy_upper_pct,occupancy_lower_pct";
 
 void printOptional(Stream& stream, std::optional<float> value, int decimals) {
   if (value) {
@@ -26,6 +26,11 @@ void printOptional(Stream& stream, std::optional<float> value, int decimals) {
     stream.print("");
   }
   stream.print(',');
+}
+
+void printOptionalPercent(Stream& stream, std::optional<int> value, bool last = false) {
+  if (value) stream.print(*value);
+  if (!last) stream.print(',');
 }
 }
 
@@ -45,9 +50,13 @@ void SerialConsole::printCsv(const thermo::ThermoState& state) {
   printOptional(stream_, state.ambient ? std::optional<float>(state.ambient->temperatureC) : std::nullopt, 1);
   printOptional(stream_, state.ambient ? std::optional<float>(state.ambient->humidityPct) : std::nullopt, 0);
   printOptional(stream_, state.distanceCm, 1);
-  stream_.printf("%d,%d,%d,%d,%d,%s,%.1f,%.1f\n", state.occupancyPct, state.lidOpen, state.fanOn, state.locked,
+  stream_.printf("%d,%d,%d,%d,%d,%s,%.1f,%.1f,", state.occupancyPct, state.lidOpen, state.fanOn, state.locked,
                  state.alarmReason != thermo::AlarmReason::Ok, thermo::alarmReasonCode(state.alarmReason),
                  static_cast<double>(state.safeMinC), static_cast<double>(state.safeMaxC));
+  printOptional(stream_, state.lowerDistanceCm, 1);
+  printOptionalPercent(stream_, state.upperOccupancyPct);
+  printOptionalPercent(stream_, state.lowerOccupancyPct, true);
+  stream_.println();
 }
 
 void SerialConsole::printLogs() {

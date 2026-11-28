@@ -36,8 +36,11 @@ Todas las claves, rutas y códigos están en inglés. Los textos que ve el usuar
 | `t_out` | decimal o `null` | °C | Temperatura exterior (DHT11) |
 | `hum` | entero o `null` | % | Humedad relativa exterior |
 | `dew_point` | decimal o `null` | °C | Punto de rocío exterior (fórmula de Magnus) |
-| `dist` | decimal o `null` | cm | Distancia del HC-SR04 |
-| `occupancy` | entero | % | Ocupación de la caja |
+| `dist` | decimal o `null` | cm | Distancia del HC-SR04 de arriba (compartimento superior) |
+| `dist_lower` | decimal o `null` | cm | Distancia del HC-SR04 de abajo (compartimento inferior, bajo el divisor de palillos) |
+| `occupancy` | entero | % | Ocupación de la caja: promedio de los compartimentos que tienen lectura |
+| `occupancy_upper` | entero o `null` | % | Ocupación del compartimento superior |
+| `occupancy_lower` | entero o `null` | % | Ocupación del compartimento inferior |
 | `door_open` | booleano | | Tapa abierta |
 | `fan_on` | booleano | | Ventilador encendido |
 | `locked` | booleano | | Cerradura bloqueada |
@@ -59,8 +62,8 @@ El termo está **fuera de línea** si el `ts` de `/thermo/current` tiene más de
 Ejemplo (generado por las pruebas del firmware):
 
 ```json
-{"v":3,"ts":1795800000000,"seq":7,"t_in":5.12,"t_out":24.0,"hum":61,"dew_point":null,"dist":8.9,
- "occupancy":23,"door_open":false,"fan_on":false,"locked":true,"alarm":false,"alarm_reason":"OK",
+{"v":3,"ts":1795800000000,"seq":7,"t_in":5.12,"t_out":24.0,"hum":61,"dew_point":null,"dist":8.9,"dist_lower":12.4,
+ "occupancy":23,"occupancy_upper":30,"occupancy_lower":16,"door_open":false,"fan_on":false,"locked":true,"alarm":false,"alarm_reason":"OK",
  "sensor_error":false,"t_min":null,"t_max":null,"mkt":null,"trend":null,"eta_min":null,
  "eta_safe_min":null,"in_range_pct":0.0,"profile":"COLD_CHAIN","safe_min":2.0,"safe_max":8.0,"uptime":3605}
 ```
@@ -92,10 +95,10 @@ Ejemplo (generado por las pruebas del firmware):
 | `PROFILE_CHANGED` | `<perfil> <origen>`, por ejemplo `COLD_CHAIN Telegram` | Se cambió el perfil de temperatura |
 | `CAPACITY_HIGH` | porcentaje, por ejemplo `92%` | Ocupación ≥ 90 % |
 | `CAPACITY_NORMAL` | porcentaje | Ocupación < 80 % |
-| `ITEM_REMOVED` | `<usuario> -<n>%` | Al cerrar la tapa la ocupación bajó 10 % o más |
-| `ITEM_ADDED` | `<usuario> +<n>%` | Al cerrar la tapa la ocupación subió 10 % o más |
+| `ITEM_REMOVED` | `<usuario> -<n>% <compartimento>` | Al cerrar la tapa la ocupación del compartimento bajó 10 % o más |
+| `ITEM_ADDED` | `<usuario> +<n>% <compartimento>` | Al cerrar la tapa la ocupación del compartimento subió 10 % o más |
 
-En `ITEM_REMOVED` e `ITEM_ADDED` el usuario es `?` si la tapa se abrió sin permiso. Este dato da trazabilidad de quién retiró o ingresó medicamento.
+En `ITEM_REMOVED` e `ITEM_ADDED` el compartimento es `UPPER` (arriba) o `LOWER` (abajo); los eventos anteriores al segundo sensor no lo traen. El cambio se calcula cuando hay 5 lecturas nuevas del compartimento después de cerrar la tapa, para que la mano o el movimiento de la tapa no alteren el valor. El usuario es `?` si la tapa se abrió sin permiso. Este dato da trazabilidad de quién retiró o ingresó medicamento.
 
 ## Comando (`/thermo/commands`)
 

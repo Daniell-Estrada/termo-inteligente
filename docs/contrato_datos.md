@@ -21,6 +21,7 @@ Todas las claves, rutas y códigos están en inglés. Los textos que ve el usuar
 | `/thermo/history/{id}` | ESP32 (`POST`) | cada 30 s | Gráficas, % en rango, análisis P2 y P5 |
 | `/thermo/events/{id}` | ESP32 (`POST`) | cuando ocurre | Accesos, tapa, alarmas, capacidad, trazabilidad |
 | `/thermo/commands/{id}` | App (`push`) | a pedido | Órdenes remotas; el ESP32 las lee cada 2 s y las borra |
+| `/thermo/profiles/{id}` | App (`set`) | a pedido | Perfiles de temperatura personalizados (hasta 8) |
 | `/users/{uid}` | Administrador | manual | Usuarios autorizados de la app y su nombre visible |
 
 `{id}` es la clave automática de Firebase. Las claves salen ordenadas por tiempo, así que `orderByKey()` con `limitToLast(n)` devuelve las últimas `n` entradas.
@@ -53,8 +54,12 @@ Todas las claves, rutas y códigos están en inglés. Los textos que ve el usuar
 | `eta_min` | entero o `null` | min | Estando en rango, tiempo estimado hasta salir del rango |
 | `eta_safe_min` | entero o `null` | min | Estando fuera de rango, tiempo estimado hasta entrar |
 | `in_range_pct` | decimal | % | Porcentaje del tiempo con la temperatura dentro del rango del perfil activo |
-| `profile` | texto | | Perfil activo: `COLD_CHAIN` (refrigerado, 2 a 8 °C) o `CONTROLLED_ROOM` (ambiente controlado, 15 a 25 °C) |
+| `profile` | texto | | Id del perfil activo: `COLD_CHAIN` (refrigerado, 2 a 8 °C), `CONTROLLED_ROOM` (ambiente controlado, 15 a 25 °C) o el id de un perfil personalizado |
+| `profile_name` | texto | | Nombre visible del perfil activo |
 | `safe_min`, `safe_max` | decimal | °C | Límites del rango seguro del perfil activo |
+| `silenced` | booleano | | El buzzer está silenciado |
+| `fan_mode` | texto | | `AUTO`, `ON` u `OFF`. El modo manual vuelve solo a `AUTO` a los 30 min |
+| `locating` | booleano | | El termo está sonando para que lo encuentren (10 s) |
 | `uptime` | entero | s | Tiempo desde el último reinicio del ESP32 |
 
 El termo está **fuera de línea** si el `ts` de `/thermo/current` tiene más de 30 s de antigüedad.
@@ -62,10 +67,12 @@ El termo está **fuera de línea** si el `ts` de `/thermo/current` tiene más de
 Ejemplo (generado por las pruebas del firmware):
 
 ```json
-{"v":3,"ts":1795800000000,"seq":7,"t_in":5.12,"t_out":24.0,"hum":61,"dew_point":null,"dist":8.9,"dist_lower":12.4,
- "occupancy":23,"occupancy_upper":30,"occupancy_lower":16,"door_open":false,"fan_on":false,"locked":true,"alarm":false,"alarm_reason":"OK",
- "sensor_error":false,"t_min":null,"t_max":null,"mkt":null,"trend":null,"eta_min":null,
- "eta_safe_min":null,"in_range_pct":0.0,"profile":"COLD_CHAIN","safe_min":2.0,"safe_max":8.0,"uptime":3605}
+{"v":3,"ts":1795800000000,"seq":7,"t_in":5.12,"t_out":24.0,"hum":61,"dew_point":null,"dist":8.9,
+ "dist_lower":12.4,"occupancy":23,"occupancy_upper":30,"occupancy_lower":16,"door_open":false,"fan_on":false,
+ "locked":true,"alarm":false,"alarm_reason":"OK","sensor_error":false,"t_min":null,"t_max":null,"mkt":null,
+ "trend":null,"eta_min":null,"eta_safe_min":null,"in_range_pct":0.0,"profile":"COLD_CHAIN",
+ "profile_name":"Refrigerado","safe_min":2.0,"safe_max":8.0,"silenced":true,"fan_mode":"ON","locating":false,
+ "uptime":3605}
 ```
 
 ## Evento (`/thermo/events`)
@@ -92,11 +99,17 @@ Ejemplo (generado por las pruebas del firmware):
 | `ALARM_RAISED` | código de `alarm_reason` | La alarma se mantuvo 3 s |
 | `ALARM_CLEARED` | código de la alarma que terminó | Volvió a la normalidad. Las alarmas de temperatura interior tienen histéresis de 0,5 °C: con el perfil de 15 a 25 °C, `TEMP_HIGH` se apaga en 24,5 °C y `TEMP_LOW` en 15,5 °C |
 | `SAFE_RANGE_REACHED` | vacío | Primera vez que entra al rango tras encender o tras cambiar de perfil |
-| `PROFILE_CHANGED` | `<perfil> <origen>`, por ejemplo `COLD_CHAIN Telegram` | Se cambió el perfil de temperatura |
+| `PROFILE_CHANGED` | `<id del perfil> <origen>`, por ejemplo `COLD_CHAIN Telegram` | Se cambió el perfil de temperatura |
 | `CAPACITY_HIGH` | porcentaje, por ejemplo `92%` | Ocupación ≥ 90 % |
 | `CAPACITY_NORMAL` | porcentaje | Ocupación < 80 % |
 | `ITEM_REMOVED` | `<usuario> -<n>% <compartimento>` | Al cerrar la tapa la ocupación del compartimento bajó 10 % o más |
 | `ITEM_ADDED` | `<usuario> +<n>% <compartimento>` | Al cerrar la tapa la ocupación del compartimento subió 10 % o más |
+| `BUZZER_RESUMED` | origen | Se canceló el silencio del buzzer |
+| `FAN_MODE_CHANGED` | `<modo> <origen>`, por ejemplo `ON App/Daniell`. Sin origen cuando el modo manual terminó solo | Cambió el modo del ventilador |
+| `SENSORS_CALIBRATED` | `<vacío arriba> <vacío abajo> <origen>` en cm, `?` si ese compartimento no se pudo calibrar | Calibración remota de los sensores de nivel |
+| `LOCATE_STARTED` | origen | El termo suena y parpadea 10 s |
+| `STATS_RESET` | origen | Mínima, máxima, MKT y tiempo en rango empiezan de nuevo |
+| `REBOOT_REQUESTED` | origen | El ESP32 se reinicia 4 s después |
 
 En `ITEM_REMOVED` e `ITEM_ADDED` el compartimento es `UPPER` (arriba) o `LOWER` (abajo); los eventos anteriores al segundo sensor no lo traen. El cambio se calcula cuando hay 5 lecturas nuevas del compartimento después de cerrar la tapa, para que la mano o el movimiento de la tapa no alteren el valor. El usuario es `?` si la tapa se abrió sin permiso. Este dato da trazabilidad de quién retiró o ingresó medicamento.
 
@@ -104,12 +117,38 @@ En `ITEM_REMOVED` e `ITEM_ADDED` el compartimento es `UPPER` (arriba) o `LOWER` 
 
 | Campo | Tipo | Regla |
 |---|---|---|
-| `type` | texto | `UNLOCK`, `SILENCE`, `USE_COLD_CHAIN` o `USE_CONTROLLED_ROOM` |
+| `type` | texto | `UNLOCK`, `LOCK`, `SILENCE`, `UNSILENCE`, `USE_COLD_CHAIN`, `USE_CONTROLLED_ROOM`, `USE_PROFILE`, `FAN_AUTO`, `FAN_ON`, `FAN_OFF`, `CALIBRATE`, `LOCATE`, `SELF_TEST`, `RESET_STATS` o `REBOOT` |
+| `profile` | objeto | Solo con `USE_PROFILE`: `id` (letras, números o `_`, hasta 15), `name` (1 a 20 caracteres), `min` y `max` en °C entre -10 y 40, con al menos 2 °C de diferencia |
 | `uid` | texto | Debe ser el `auth.uid` de quien escribe |
 | `by` | texto | Nombre visible; debe coincidir con `/users/{uid}/name` |
 | `ts` | entero | `ServerValue.TIMESTAMP` |
 
-El ESP32 ejecuta cada comando, lo borra y publica el evento correspondiente con `App/<by>` como origen: `REMOTE_UNLOCK`, `BUZZER_SILENCED` o `PROFILE_CHANGED`. La app sabe que su orden se cumplió cuando ve ese evento.
+El ESP32 ejecuta cada comando, lo borra y publica el evento correspondiente con `App/<by>` como origen. La app sabe que su orden se cumplió cuando ve ese evento:
+
+| Comando | Evento que lo confirma |
+|---|---|
+| `UNLOCK` / `LOCK` | `REMOTE_UNLOCK` / `LOCKED` |
+| `SILENCE` / `UNSILENCE` | `BUZZER_SILENCED` / `BUZZER_RESUMED` |
+| `USE_COLD_CHAIN`, `USE_CONTROLLED_ROOM`, `USE_PROFILE` | `PROFILE_CHANGED` con el id del perfil |
+| `FAN_AUTO`, `FAN_ON`, `FAN_OFF` | `FAN_MODE_CHANGED` con el modo |
+| `CALIBRATE` | `SENSORS_CALIBRATED` |
+| `LOCATE` | `LOCATE_STARTED` |
+| `SELF_TEST` | `SELF_TEST` |
+| `RESET_STATS` | `STATS_RESET` |
+| `REBOOT` | `REBOOT_REQUESTED` |
+
+El comando lleva los datos del perfil, así el ESP32 no necesita leer `/thermo/profiles`. Guarda el perfil activo en su memoria y lo recupera al reiniciar, aunque no haya internet. Los umbrales del ventilador de un perfil personalizado se calculan solos: se enciende al 70 % del rango y se apaga al 50 %. `CALIBRATE` solo funciona con la tapa cerrada y el termo vacío; el nuevo vacío también queda guardado en el ESP32.
+
+## Perfil personalizado (`/thermo/profiles`)
+
+| Campo | Tipo | Regla |
+|---|---|---|
+| `name` | texto | 1 a 20 caracteres |
+| `min`, `max` | decimal | °C entre -10 y 40, con `max - min ≥ 2` |
+| `by` | texto | Debe coincidir con `/users/{uid}/name` |
+| `ts` | entero | `ServerValue.TIMESTAMP` |
+
+La clave es el id del perfil. No puede ser `COLD_CHAIN` ni `CONTROLLED_ROOM`, que son los perfiles predefinidos y no se guardan en la base de datos.
 
 ## Campos nulos
 

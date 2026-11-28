@@ -84,10 +84,47 @@ describe('writing', () => {
     await assertFails(push(commands, { ...validCommand(), extra: true }));
   });
 
+  it('accepts the new control commands', async () => {
+    const commands = ref(authorized(), 'thermo/commands');
+    for (const type of ['LOCK', 'UNSILENCE', 'FAN_ON', 'CALIBRATE', 'LOCATE', 'SELF_TEST', 'RESET_STATS', 'REBOOT']) {
+      await assertSucceeds(push(commands, { ...validCommand(), type }));
+    }
+  });
+
+  it('requires a valid profile exactly on USE_PROFILE', async () => {
+    const commands = ref(authorized(), 'thermo/commands');
+    const profile = { id: 'pabc123', name: 'Insulina', min: 2, max: 8 };
+    await assertSucceeds(push(commands, { ...validCommand(), type: 'USE_PROFILE', profile }));
+    await assertFails(push(commands, { ...validCommand(), type: 'USE_PROFILE' }));
+    await assertFails(push(commands, { ...validCommand(), profile }));
+    await assertFails(push(commands, { ...validCommand(), type: 'USE_PROFILE', profile: { ...profile, max: 3 } }));
+    await assertFails(push(commands, { ...validCommand(), type: 'USE_PROFILE', profile: { ...profile, id: 'a b' } }));
+    await assertFails(push(commands, { ...validCommand(), type: 'USE_PROFILE', profile: { ...profile, min: -30 } }));
+  });
+
   it('does not allow editing or deleting a pending command', async () => {
     const created = push(ref(authorized(), 'thermo/commands'), validCommand());
     await assertSucceeds(created);
     await assertFails(update(ref(authorized(), `thermo/commands/${created.key}`), { type: 'SILENCE' }));
     await assertFails(set(ref(authorized(), `thermo/commands/${created.key}`), null));
+  });
+});
+
+describe('profiles', () => {
+  const profile = () => ({ name: 'Insulina', min: 2, max: 8, by: 'Daniel', ts: serverTimestamp() });
+
+  it('lets an authorized user create, edit and delete a custom profile', async () => {
+    await assertSucceeds(set(ref(authorized(), 'thermo/profiles/pabc'), profile()));
+    await assertSucceeds(set(ref(authorized(), 'thermo/profiles/pabc'), { ...profile(), max: 12 }));
+    await assertSucceeds(set(ref(authorized(), 'thermo/profiles/pabc'), null));
+  });
+
+  it('rejects strangers, builtin ids, bad ranges and impersonation', async () => {
+    await assertFails(set(ref(stranger(), 'thermo/profiles/pabc'), profile()));
+    await assertFails(set(ref(authorized(), 'thermo/profiles/COLD_CHAIN'), profile()));
+    await assertFails(set(ref(authorized(), 'thermo/profiles/pabc'), { ...profile(), max: 3 }));
+    await assertFails(set(ref(authorized(), 'thermo/profiles/pabc'), { ...profile(), name: '' }));
+    await assertFails(set(ref(authorized(), 'thermo/profiles/pabc'), { ...profile(), by: 'Camilo' }));
+    await assertFails(set(ref(authorized(), 'thermo/profiles/pabc'), { ...profile(), extra: 1 }));
   });
 });

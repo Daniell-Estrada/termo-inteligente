@@ -13,6 +13,16 @@ COMMANDS = [
     ("silenciar", "Calla el buzzer por 5 min"),
     ("perfil_2_8", "Perfil refrigerado, de 2 a 8 °C"),
     ("perfil_15_25", "Perfil ambiente controlado, de 15 a 25 °C"),
+    ("bloquear", "Cierra la cerradura ya"),
+    ("sonido", "Reactiva el sonido de las alarmas"),
+    ("ventilador_auto", "Ventilador en automático"),
+    ("ventilador_encender", "Enciende el ventilador 30 min"),
+    ("ventilador_apagar", "Apaga el ventilador 30 min"),
+    ("localizar", "Hace sonar el termo 10 s"),
+    ("autotest", "Revisa los componentes"),
+    ("calibrar", "Toma el termo vacío como 0 %"),
+    ("reiniciar_estadisticas", "Empieza una prueba nueva"),
+    ("reiniciar", "Reinicia el termo"),
     ("ayuda", "Lista de comandos"),
 ]
 DESCRIPTION = (

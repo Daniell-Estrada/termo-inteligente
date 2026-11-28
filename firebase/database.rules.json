@@ -10,20 +10,66 @@
       ".read": "auth != null && root.child('users').child(auth.uid).exists()",
       ".write": false,
       "history": {
-        ".indexOn": ["ts"]
+        ".indexOn": [
+          "ts"
+        ]
       },
       "events": {
-        ".indexOn": ["ts"]
+        ".indexOn": [
+          "ts"
+        ]
       },
       "commands": {
         "$commandId": {
           ".write": "auth != null && !data.exists() && newData.exists() && root.child('users').child(auth.uid).exists()",
-          ".validate": "newData.hasChildren(['type', 'uid', 'by', 'ts'])",
+          ".validate": "newData.hasChildren(['type', 'uid', 'by', 'ts']) && ((newData.child('type').val() === 'USE_PROFILE') === newData.hasChild('profile'))",
           "type": {
-            ".validate": "newData.isString() && (newData.val() === 'UNLOCK' || newData.val() === 'SILENCE' || newData.val() === 'USE_COLD_CHAIN' || newData.val() === 'USE_CONTROLLED_ROOM')"
+            ".validate": "newData.isString() && (newData.val() === 'UNLOCK' || newData.val() === 'LOCK' || newData.val() === 'SILENCE' || newData.val() === 'UNSILENCE' || newData.val() === 'USE_COLD_CHAIN' || newData.val() === 'USE_CONTROLLED_ROOM' || newData.val() === 'USE_PROFILE' || newData.val() === 'FAN_AUTO' || newData.val() === 'FAN_ON' || newData.val() === 'FAN_OFF' || newData.val() === 'CALIBRATE' || newData.val() === 'LOCATE' || newData.val() === 'SELF_TEST' || newData.val() === 'RESET_STATS' || newData.val() === 'REBOOT')"
           },
           "uid": {
             ".validate": "newData.val() === auth.uid"
+          },
+          "by": {
+            ".validate": "newData.val() === root.child('users').child(auth.uid).child('name').val()"
+          },
+          "ts": {
+            ".validate": "newData.val() === now"
+          },
+          "profile": {
+            ".validate": "newData.hasChildren(['id', 'name', 'min', 'max']) && newData.child('max').val() - newData.child('min').val() >= 2",
+            "id": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_]{1,15}$/)"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+            },
+            "min": {
+              ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 40"
+            },
+            "max": {
+              ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 40"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "profiles": {
+        "$profileId": {
+          ".write": "auth != null && root.child('users').child(auth.uid).exists() && $profileId.matches(/^[A-Za-z0-9_]{1,15}$/) && $profileId !== 'COLD_CHAIN' && $profileId !== 'CONTROLLED_ROOM'",
+          ".validate": "newData.hasChildren(['name', 'min', 'max', 'by', 'ts']) && newData.child('max').val() - newData.child('min').val() >= 2",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+          },
+          "min": {
+            ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 40"
+          },
+          "max": {
+            ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 40"
           },
           "by": {
             ".validate": "newData.val() === root.child('users').child(auth.uid).child('name').val()"

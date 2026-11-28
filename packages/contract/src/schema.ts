@@ -31,9 +31,48 @@ export const EVENT_TYPES = [
   'ITEM_ADDED',
   'ITEM_REMOVED',
   'PROFILE_CHANGED',
+  'BUZZER_RESUMED',
+  'SENSORS_CALIBRATED',
+  'FAN_MODE_CHANGED',
+  'LOCATE_STARTED',
+  'STATS_RESET',
+  'REBOOT_REQUESTED',
 ] as const;
 
-export const COMMAND_TYPES = ['UNLOCK', 'SILENCE', 'USE_COLD_CHAIN', 'USE_CONTROLLED_ROOM'] as const;
+export const COMMAND_TYPES = [
+  'UNLOCK',
+  'LOCK',
+  'SILENCE',
+  'UNSILENCE',
+  'USE_COLD_CHAIN',
+  'USE_CONTROLLED_ROOM',
+  'USE_PROFILE',
+  'FAN_AUTO',
+  'FAN_ON',
+  'FAN_OFF',
+  'CALIBRATE',
+  'LOCATE',
+  'SELF_TEST',
+  'RESET_STATS',
+  'REBOOT',
+] as const;
+
+export const FAN_MODES = ['AUTO', 'ON', 'OFF'] as const;
+
+export const FAN_MODE_COMMAND = {
+  AUTO: 'FAN_AUTO',
+  ON: 'FAN_ON',
+  OFF: 'FAN_OFF',
+} as const satisfies Record<(typeof FAN_MODES)[number], (typeof COMMAND_TYPES)[number]>;
+
+export const PROFILE_LIMITS = {
+  minC: -10,
+  maxC: 40,
+  minSpanC: 2,
+  nameMaxLength: 20,
+  idPattern: /^[A-Za-z0-9_]{1,15}$/,
+  maxCustom: 8,
+} as const;
 
 export const PROFILES = ['COLD_CHAIN', 'CONTROLLED_ROOM'] as const;
 
@@ -51,6 +90,7 @@ export type AlarmReason = (typeof ALARM_REASONS)[number];
 export type EventType = (typeof EVENT_TYPES)[number];
 export type CommandType = (typeof COMMAND_TYPES)[number];
 export type Profile = (typeof PROFILES)[number];
+export type FanMode = (typeof FAN_MODES)[number];
 
 const celsius = z.number().nullable().default(null);
 const minutes = z.number().int().nonnegative().nullable().default(null);
@@ -83,9 +123,13 @@ export const readingSchema = z.object({
   eta_min: minutes,
   eta_safe_min: minutes,
   in_range_pct: z.number().min(0).max(100),
-  profile: z.enum(PROFILES),
+  profile: z.string().min(1),
+  profile_name: z.string().default(''),
   safe_min: z.number(),
   safe_max: z.number(),
+  silenced: z.boolean().default(false),
+  fan_mode: z.enum(FAN_MODES).default('AUTO'),
+  locating: z.boolean().default(false),
   uptime: z.number().int().nonnegative(),
 });
 
@@ -98,8 +142,24 @@ export const thermoEventSchema = z.object({
 
 export const serverTimestampSchema = z.object({ '.sv': z.literal('timestamp') });
 
+export const profileDefinitionSchema = z
+  .object({
+    name: z.string().trim().min(1).max(PROFILE_LIMITS.nameMaxLength),
+    min: z.number().min(PROFILE_LIMITS.minC).max(PROFILE_LIMITS.maxC),
+    max: z.number().min(PROFILE_LIMITS.minC).max(PROFILE_LIMITS.maxC),
+  })
+  .refine((profile) => profile.max - profile.min >= PROFILE_LIMITS.minSpanC);
+
+export const commandProfileSchema = z.object({
+  id: z.string().regex(PROFILE_LIMITS.idPattern),
+  name: z.string().min(1).max(PROFILE_LIMITS.nameMaxLength),
+  min: z.number(),
+  max: z.number(),
+});
+
 export const commandSchema = z.object({
   type: z.enum(COMMAND_TYPES),
+  profile: commandProfileSchema.optional(),
   uid: z.string().min(1),
   by: z.string().min(1),
   ts: z.union([z.number(), serverTimestampSchema]),
@@ -112,6 +172,8 @@ export const userSchema = z.object({
 export type Reading = z.infer<typeof readingSchema>;
 export type ThermoEvent = z.infer<typeof thermoEventSchema>;
 export type Command = z.infer<typeof commandSchema>;
+export type ProfileDefinition = z.infer<typeof profileDefinitionSchema>;
+export type CommandProfile = z.infer<typeof commandProfileSchema>;
 export type ThermoUser = z.infer<typeof userSchema>;
 
 export type WithId<T> = T & { id: string };

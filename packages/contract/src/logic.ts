@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 
-import type { CommandType, Reading, ThermoEvent, WithId } from './schema';
+import type { CommandProfile, CommandType, Profile, ProfileDefinition, Reading, ThermoEvent, WithId } from './schema';
+import { PROFILE_LIMITS, PROFILE_RANGES, PROFILES } from './schema';
 
 export const OFFLINE_AFTER_MS = 30_000;
 export const COMMAND_CONFIRMATION_TIMEOUT_MS = 15_000;
@@ -13,16 +14,33 @@ export function isHistoryGap(previousTs: number, currentTs: number): boolean {
 
 const CONFIRMING_EVENT: Record<CommandType, { type: ThermoEvent['type']; detailPrefix: string }> = {
   UNLOCK: { type: 'REMOTE_UNLOCK', detailPrefix: '' },
+  LOCK: { type: 'LOCKED', detailPrefix: '' },
   SILENCE: { type: 'BUZZER_SILENCED', detailPrefix: '' },
-  USE_COLD_CHAIN: { type: 'PROFILE_CHANGED', detailPrefix: 'COLD_CHAIN' },
-  USE_CONTROLLED_ROOM: { type: 'PROFILE_CHANGED', detailPrefix: 'CONTROLLED_ROOM' },
+  UNSILENCE: { type: 'BUZZER_RESUMED', detailPrefix: '' },
+  USE_COLD_CHAIN: { type: 'PROFILE_CHANGED', detailPrefix: 'COLD_CHAIN ' },
+  USE_CONTROLLED_ROOM: { type: 'PROFILE_CHANGED', detailPrefix: 'CONTROLLED_ROOM ' },
+  USE_PROFILE: { type: 'PROFILE_CHANGED', detailPrefix: '' },
+  FAN_AUTO: { type: 'FAN_MODE_CHANGED', detailPrefix: 'AUTO ' },
+  FAN_ON: { type: 'FAN_MODE_CHANGED', detailPrefix: 'ON ' },
+  FAN_OFF: { type: 'FAN_MODE_CHANGED', detailPrefix: 'OFF ' },
+  CALIBRATE: { type: 'SENSORS_CALIBRATED', detailPrefix: '' },
+  LOCATE: { type: 'LOCATE_STARTED', detailPrefix: '' },
+  SELF_TEST: { type: 'SELF_TEST', detailPrefix: '' },
+  RESET_STATS: { type: 'STATS_RESET', detailPrefix: '' },
+  REBOOT: { type: 'REBOOT_REQUESTED', detailPrefix: '' },
 };
 
-export function confirmsCommand(event: ThermoEvent, command: CommandType, sentAtMs: number): boolean {
+export function confirmsCommand(
+  event: ThermoEvent,
+  command: CommandType,
+  sentAtMs: number,
+  profileId?: string,
+): boolean {
   const expected = CONFIRMING_EVENT[command];
+  const prefix = command === 'USE_PROFILE' && profileId ? `${profileId} ` : expected.detailPrefix;
   return (
     event.type === expected.type &&
-    event.detail.startsWith(expected.detailPrefix) &&
+    event.detail.startsWith(prefix) &&
     event.ts >= sentAtMs - CLOCK_SKEW_TOLERANCE_MS
   );
 }
@@ -104,4 +122,66 @@ export function toCsv(columns: readonly string[], rows: readonly Record<string, 
     return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   };
   return [columns.join(','), ...rows.map((row) => columns.map((column) => escape(row[column])).join(','))].join('\n');
+}
+
+export interface ProfileOption {
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+  builtin: boolean;
+}
+
+const BUILTIN_NAMES: Record<Profile, string> = {
+  COLD_CHAIN: 'Refrigerado',
+  CONTROLLED_ROOM: 'Ambiente controlado',
+};
+
+export function isBuiltinProfile(id: string): id is Profile {
+  return (PROFILES as readonly string[]).includes(id);
+}
+
+export function builtinProfileOptions(): ProfileOption[] {
+  return PROFILES.map((id) => ({ id, name: BUILTIN_NAMES[id], ...PROFILE_RANGES[id], builtin: true }));
+}
+
+export function profileOptions(custom: readonly WithId<ProfileDefinition>[]): ProfileOption[] {
+  const customOptions = custom
+    .filter((profile) => !isBuiltinProfile(profile.id))
+    .map((profile) => ({ id: profile.id, name: profile.name, min: profile.min, max: profile.max, builtin: false }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  return [...builtinProfileOptions(), ...customOptions];
+}
+
+export function readingProfile(reading: Pick<Reading, 'profile' | 'profile_name' | 'safe_min' | 'safe_max'>): ProfileOption {
+  const builtin = builtinProfileOptions().find((option) => option.id === reading.profile);
+  return {
+    id: reading.profile,
+    name: reading.profile_name || builtin?.name || reading.profile,
+    min: reading.safe_min,
+    max: reading.safe_max,
+    builtin: builtin !== undefined,
+  };
+}
+
+export function toCommandProfile(option: ProfileOption): CommandProfile {
+  return { id: option.id, name: option.name, min: option.min, max: option.max };
+}
+
+export type ProfileDraftError = 'name' | 'range' | 'limits' | 'span';
+
+export function validateProfileDraft(name: string, min: number, max: number): ProfileDraftError | null {
+  const trimmed = name.trim();
+  if (trimmed.length === 0 || trimmed.length > PROFILE_LIMITS.nameMaxLength) return 'name';
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return 'range';
+  if (min < PROFILE_LIMITS.minC || max > PROFILE_LIMITS.maxC) return 'limits';
+  if (max - min < PROFILE_LIMITS.minSpanC) return 'span';
+  return null;
+}
+
+export function newProfileId(random: () => number = Math.random): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let id = 'p';
+  for (let index = 0; index < 7; index += 1) id += alphabet[Math.floor(random() * alphabet.length)];
+  return id;
 }

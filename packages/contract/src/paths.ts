@@ -3,6 +3,7 @@ export const PATHS = {
   history: 'thermo/history',
   events: 'thermo/events',
   commands: 'thermo/commands',
+  profiles: 'thermo/profiles',
   users: 'users',
 } as const;
 

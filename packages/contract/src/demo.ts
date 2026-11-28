@@ -1,15 +1,41 @@
-import type { Profile, Reading, ThermoEvent, WithId } from './schema';
-import { PROFILE_RANGES, SCHEMA_VERSION } from './schema';
+import type { FanMode, Reading, ThermoEvent, WithId } from './schema';
+import { SCHEMA_VERSION } from './schema';
 
-const DEMO_SHAPE: Record<Profile, { center: number; fanOn: number }> = {
-  COLD_CHAIN: { center: 5.2, fanOn: 6 },
-  CONTROLLED_ROOM: { center: 21.4, fanOn: 22 },
-};
+export interface DemoProfile {
+  id: string;
+  name: string;
+  min: number;
+  max: number;
+}
+
+export interface DemoControls {
+  locked: boolean;
+  silenced: boolean;
+  fanMode: FanMode;
+  locating: boolean;
+}
+
+const DEFAULT_CONTROLS: DemoControls = { locked: true, silenced: false, fanMode: 'AUTO', locating: false };
+const DEMO_CENTER_FRACTION = 0.62;
+const DEMO_FAN_ON_FRACTION = 0.7;
 
 export const DEMO_HISTORY_PERIOD_MS = 30_000;
 
-export function demoReading(nowMs: number, profile: Profile, sequence: number, startedAtMs: number): Reading {
-  const band = { ...PROFILE_RANGES[profile], ...DEMO_SHAPE[profile] };
+export function demoReading(
+  nowMs: number,
+  profile: DemoProfile,
+  sequence: number,
+  startedAtMs: number,
+  controls: DemoControls = DEFAULT_CONTROLS,
+): Reading {
+  const span = profile.max - profile.min;
+  const band = {
+    min: profile.min,
+    max: profile.max,
+    center: profile.min + span * DEMO_CENTER_FRACTION,
+    fanOn: profile.min + span * DEMO_FAN_ON_FRACTION,
+  };
+  const fanOn = controls.fanMode === 'AUTO' ? null : controls.fanMode === 'ON';
   const minutes = nowMs / 60_000;
   const inside = band.center + 1.1 * Math.sin(minutes / 9) + 0.25 * Math.sin(minutes * 1.7);
   const outside = 26 + 2.5 * Math.sin(minutes / 40);
@@ -29,8 +55,8 @@ export function demoReading(nowMs: number, profile: Profile, sequence: number, s
     occupancy_upper: 46,
     occupancy_lower: 30,
     door_open: false,
-    fan_on: inside >= band.fanOn,
-    locked: true,
+    fan_on: fanOn ?? inside >= band.fanOn,
+    locked: controls.locked,
     alarm: false,
     alarm_reason: 'OK',
     sensor_error: false,
@@ -41,14 +67,23 @@ export function demoReading(nowMs: number, profile: Profile, sequence: number, s
     eta_min: trend > 0.02 ? Math.round((band.max - inside) / trend) : null,
     eta_safe_min: null,
     in_range_pct: 98.7,
-    profile,
+    profile: profile.id,
+    profile_name: profile.name,
     safe_min: band.min,
     safe_max: band.max,
+    silenced: controls.silenced,
+    fan_mode: controls.fanMode,
+    locating: controls.locating,
     uptime: Math.round((nowMs - startedAtMs) / 1000),
   };
 }
 
-export function demoHistory(nowMs: number, profile: Profile, windowMs: number, startedAtMs: number): WithId<Reading>[] {
+export function demoHistory(
+  nowMs: number,
+  profile: DemoProfile,
+  windowMs: number,
+  startedAtMs: number,
+): WithId<Reading>[] {
   const count = Math.floor(windowMs / DEMO_HISTORY_PERIOD_MS) + 1;
   return Array.from({ length: count }, (_, index) => {
     const ts = nowMs - (count - 1 - index) * DEMO_HISTORY_PERIOD_MS;

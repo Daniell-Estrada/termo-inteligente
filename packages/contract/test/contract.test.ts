@@ -7,6 +7,13 @@ import {
   commandSchema,
   confirmsCommand,
   DEMO_HISTORY_PERIOD_MS,
+  builtinProfileOptions,
+  newProfileId,
+  PROFILE_LIMITS,
+  profileDefinitionSchema,
+  profileOptions,
+  readingProfile,
+  validateProfileDraft,
   demoHistory,
   demoReading,
   es,
@@ -27,7 +34,11 @@ const fixture = (name: string): Record<string, unknown> =>
 
 const storedByFirebase = (value: Record<string, unknown>) => ({ ...value, ts: 1_795_800_000_000 });
 
-const reading = (overrides: Partial<Reading>): Reading => ({ ...demoReading(0, 'COLD_CHAIN', 1, 0), ...overrides });
+const builtin = (id: string) => builtinProfileOptions().find((option) => option.id === id) ?? builtinProfileOptions()[0]!;
+const reading = (overrides: Partial<Reading>): Reading => ({
+  ...demoReading(0, builtin('COLD_CHAIN'), 1, 0),
+  ...overrides,
+});
 
 describe('firmware fixtures', () => {
   it('accepts every reading the firmware serializes', () => {
@@ -156,10 +167,56 @@ describe('history metrics', () => {
   });
 
   it('parses Firebase collections in key order and skips invalid entries', () => {
-    const history = demoHistory(100_000, 'CONTROLLED_ROOM', DEMO_HISTORY_PERIOD_MS, 0);
+    const history = demoHistory(100_000, builtin('CONTROLLED_ROOM'), DEMO_HISTORY_PERIOD_MS, 0);
     const raw = { b: history[1], a: history[0], c: { broken: true } };
     const parsed = parseCollection(readingSchema, raw);
     expect(parsed.map((entry) => entry.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('custom profiles', () => {
+  it('lists builtins first and custom profiles by name', () => {
+    const options = profileOptions([
+      { id: 'pzeta', name: 'Vacunas', min: 2, max: 8 },
+      { id: 'palfa', name: 'Insulina', min: 2, max: 12 },
+      { id: 'COLD_CHAIN', name: 'Falso', min: 0, max: 5 },
+    ]);
+    expect(options.map((option) => option.id)).toEqual(['COLD_CHAIN', 'CONTROLLED_ROOM', 'palfa', 'pzeta']);
+  });
+
+  it('validates drafts like the firmware and the database rules', () => {
+    expect(validateProfileDraft('Insulina', 2, 8)).toBeNull();
+    expect(validateProfileDraft('  ', 2, 8)).toBe('name');
+    expect(validateProfileDraft('X', -20, 8)).toBe('limits');
+    expect(validateProfileDraft('X', 5, 6)).toBe('span');
+    expect(validateProfileDraft('X', Number.NaN, 6)).toBe('range');
+    expect(profileDefinitionSchema.safeParse({ name: 'X', min: 5, max: 6 }).success).toBe(false);
+  });
+
+  it('creates ids the firmware accepts', () => {
+    const id = newProfileId(() => 0.5);
+    expect(id).toMatch(PROFILE_LIMITS.idPattern);
+    expect(id).toHaveLength(8);
+  });
+
+  it('names the active profile from the reading', () => {
+    expect(readingProfile(reading({ profile: 'pabc', profile_name: 'Insulina', safe_min: 2, safe_max: 12 })).name).toBe(
+      'Insulina',
+    );
+    expect(readingProfile(reading({ profile: 'COLD_CHAIN', profile_name: '' })).name).toBe('Refrigerado');
+  });
+
+  it('confirms a custom profile command only with its id', () => {
+    const event = { v: 3, ts: 10_000, type: 'PROFILE_CHANGED' as const, detail: 'pabc App/Ana' };
+    expect(confirmsCommand(event, 'USE_PROFILE', 9_000, 'pabc')).toBe(true);
+    expect(confirmsCommand(event, 'USE_PROFILE', 9_000, 'pab')).toBe(false);
+    expect(confirmsCommand({ ...event, type: 'FAN_MODE_CHANGED', detail: 'ON App/Ana' }, 'FAN_ON', 9_000)).toBe(true);
+    expect(confirmsCommand({ ...event, type: 'FAN_MODE_CHANGED', detail: 'ON App/Ana' }, 'FAN_OFF', 9_000)).toBe(false);
+  });
+
+  it('accepts a profile command payload', () => {
+    const command = { type: 'USE_PROFILE', uid: 'u', by: 'Ana', ts: 1, profile: { id: 'pabc', name: 'Insulina', min: 2, max: 8 } };
+    expect(commandSchema.safeParse(command).success).toBe(true);
   });
 });
 
@@ -178,6 +235,18 @@ describe('Spanish descriptions', () => {
       'Alguien sin permiso retiró 61 % (abajo)',
     );
     expect(es.describeEventDetail({ type: 'ALARM_RAISED', detail: 'TEMP_HIGH' })).toBe('Temperatura alta');
+    expect(es.describeEventDetail({ type: 'PROFILE_CHANGED', detail: 'pabc App/Ana' }, { pabc: 'Insulina' })).toBe(
+      'Insulina · desde la app · Ana',
+    );
+    expect(es.describeEventDetail({ type: 'SENSORS_CALIBRATED', detail: '11.1 ? Telegram' })).toBe(
+      'Vacío arriba 11.1 cm, abajo sin cambio · desde Telegram',
+    );
+    expect(es.describeEventDetail({ type: 'FAN_MODE_CHANGED', detail: 'ON App/Ana' })).toBe(
+      'Encendido 30 min · desde la app · Ana',
+    );
+    expect(es.describeEventDetail({ type: 'FAN_MODE_CHANGED', detail: 'AUTO ' })).toBe(
+      'Automático: terminó el modo manual',
+    );
   });
 
   it('formats durations', () => {

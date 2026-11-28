@@ -85,7 +85,7 @@ void test_short_glitch_is_not_notified() {
   alarms.update(closedLidAt(1.0f), 1000);
   alarms.update(closedLidAt(5.0f), 2000);
   alarms.update(closedLidAt(5.0f), 9000);
-  TEST_ASSERT_EQUAL(0, sink.events.size());
+  TEST_ASSERT_EQUAL(0, sink.count(EventType::AlarmRaised) + sink.count(EventType::AlarmCleared));
 }
 
 void test_cleared_event_carries_previous_reason() {
@@ -107,18 +107,13 @@ void test_silence_lasts_configured_time() {
   TEST_ASSERT_FALSE(alarms.silenced(301000));
 }
 
-void test_buzzer_beeps_during_alarm() {
-  TEST_ASSERT_EQUAL_UINT16(2000, thermo::buzzerToneHz(true, false, std::nullopt, 0, alarm));
-  TEST_ASSERT_EQUAL_UINT16(0, thermo::buzzerToneHz(true, false, std::nullopt, 500, alarm));
-}
-
-void test_buzzer_quiet_when_silenced() {
-  TEST_ASSERT_EQUAL_UINT16(0, thermo::buzzerToneHz(true, true, std::nullopt, 0, alarm));
-}
-
-void test_buzzer_low_tone_after_denied_card() {
-  TEST_ASSERT_EQUAL_UINT16(400, thermo::buzzerToneHz(false, false, 100u, 0, alarm));
-  TEST_ASSERT_EQUAL_UINT16(0, thermo::buzzerToneHz(false, false, 600u, 0, alarm));
+void test_safe_range_reached_is_published_once() {
+  RecordingSink sink;
+  AlarmManager alarms(temperature, alarm, sink);
+  alarms.update(closedLidAt(9.0f), 1000);
+  alarms.update(closedLidAt(7.9f), 2000);
+  alarms.update(closedLidAt(5.0f), 3000);
+  TEST_ASSERT_EQUAL(1, sink.count(EventType::SafeRangeReached));
 }
 
 int main() {
@@ -134,8 +129,6 @@ int main() {
   RUN_TEST(test_short_glitch_is_not_notified);
   RUN_TEST(test_cleared_event_carries_previous_reason);
   RUN_TEST(test_silence_lasts_configured_time);
-  RUN_TEST(test_buzzer_beeps_during_alarm);
-  RUN_TEST(test_buzzer_quiet_when_silenced);
-  RUN_TEST(test_buzzer_low_tone_after_denied_card);
+  RUN_TEST(test_safe_range_reached_is_published_once);
   return UNITY_END();
 }

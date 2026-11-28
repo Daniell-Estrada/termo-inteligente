@@ -41,7 +41,7 @@ void test_lid_open_at_boot_is_not_forced() {
 void test_fan_runs_while_warm_and_stops_with_open_lid() {
   RecordingSink sink;
   ThermoController controller(settings, authorizer, sink);
-  controller.onInsideTemperature(7.0f);
+  controller.onInsideTemperature(7.0f, 0);
   controller.update(false, 1000);
   TEST_ASSERT_TRUE(controller.state().fanOn);
   controller.onCard("D4459509", 1100);
@@ -65,13 +65,13 @@ void test_authorized_card_unlocks_and_lid_closing_relocks() {
   TEST_ASSERT_TRUE(controller.state().locked);
 }
 
-void test_unknown_card_is_denied_with_low_tone() {
+void test_unknown_card_is_denied() {
   RecordingSink sink;
   ThermoController controller(settings, authorizer, sink);
   controller.onCard("FFFFFFFF", 1000);
   controller.update(false, 1100);
   TEST_ASSERT_TRUE(sink.contains(EventType::AccessDenied, "FFFFFFFF"));
-  TEST_ASSERT_EQUAL_UINT16(settings.alarm.deniedToneHz, controller.state().buzzerToneHz);
+  TEST_ASSERT_TRUE(controller.state().locked);
 }
 
 void test_repeated_card_read_is_ignored() {
@@ -96,7 +96,7 @@ void test_remote_unlock_command() {
 void test_silence_command_mutes_active_alarm() {
   RecordingSink sink;
   ThermoController controller(settings, authorizer, sink);
-  controller.onInsideTemperature(1.0f);
+  controller.onInsideTemperature(1.0f, 0);
   controller.update(false, 1000);
   TEST_ASSERT_EQUAL(AlarmReason::TempLow, controller.state().alarmReason);
   controller.onCommand(thermo::makeCommand(CommandType::Silence, "Telegram"), 1000);
@@ -109,8 +109,8 @@ void test_silence_command_mutes_active_alarm() {
 void test_missing_inside_reading_raises_sensor_fault() {
   RecordingSink sink;
   ThermoController controller(settings, authorizer, sink);
-  controller.onInsideTemperature(5.0f);
-  controller.onInsideTemperature(std::nullopt);
+  controller.onInsideTemperature(5.0f, 0);
+  controller.onInsideTemperature(std::nullopt, 0);
   controller.update(false, 1000);
   TEST_ASSERT_EQUAL(AlarmReason::SensorFault, controller.state().alarmReason);
   TEST_ASSERT_TRUE(controller.state().insideSensorFault);
@@ -119,13 +119,13 @@ void test_missing_inside_reading_raises_sensor_fault() {
 void test_distance_ignored_with_open_lid() {
   RecordingSink sink;
   ThermoController controller(settings, authorizer, sink);
-  controller.onDistance(7.2f);
+  controller.onDistance(7.2f, 0);
   TEST_ASSERT_EQUAL(0, controller.state().occupancyPct);
   controller.update(false, 100);
   TEST_ASSERT_EQUAL(50, controller.state().occupancyPct);
   controller.update(true, 200);
   controller.update(true, 300);
-  controller.onDistance(4.0f);
+  controller.onDistance(4.0f, 0);
   controller.update(true, 400);
   TEST_ASSERT_EQUAL(50, controller.state().occupancyPct);
 }
@@ -133,8 +133,73 @@ void test_distance_ignored_with_open_lid() {
 void test_capacity_high_event() {
   RecordingSink sink;
   ThermoController controller(settings, authorizer, sink);
-  controller.onDistance(4.2f);
+  controller.onDistance(4.2f, 0);
   TEST_ASSERT_TRUE(sink.contains(EventType::CapacityHigh, "96%"));
+}
+
+static void openAndClose(ThermoController& controller, uint32_t openAtMs, uint32_t closeAtMs) {
+  controller.update(true, openAtMs);
+  controller.update(true, openAtMs + 100);
+  controller.update(false, closeAtMs);
+  controller.update(false, closeAtMs + 100);
+}
+
+void test_item_removed_is_attributed_to_card_holder() {
+  RecordingSink sink;
+  ThermoController controller(settings, authorizer, sink);
+  controller.onDistance(5.0f, 0);
+  controller.update(false, 10);
+  controller.onCard("D4459509", 20);
+  openAndClose(controller, 100, 5000);
+  controller.onDistance(8.0f, 6000);
+  TEST_ASSERT_EQUAL(0, sink.count(EventType::ItemRemoved));
+  controller.onDistance(8.0f, 7200);
+  TEST_ASSERT_TRUE(sink.contains(EventType::ItemRemoved, "Daniel -47%"));
+}
+
+void test_item_added_after_forced_opening_has_unknown_user() {
+  RecordingSink sink;
+  ThermoController controller(settings, authorizer, sink);
+  controller.onDistance(10.4f, 0);
+  controller.update(false, 10);
+  openAndClose(controller, 100, 5000);
+  controller.onDistance(7.2f, 8000);
+  TEST_ASSERT_TRUE(sink.contains(EventType::ItemAdded, "? +50%"));
+}
+
+void test_small_occupancy_change_is_ignored() {
+  RecordingSink sink;
+  ThermoController controller(settings, authorizer, sink);
+  controller.onDistance(7.2f, 0);
+  controller.onCard("D4459509", 20);
+  openAndClose(controller, 100, 5000);
+  controller.onDistance(7.0f, 8000);
+  TEST_ASSERT_EQUAL(0, sink.count(EventType::ItemAdded) + sink.count(EventType::ItemRemoved));
+}
+
+void test_alarm_sound_follows_reason_and_silence() {
+  RecordingSink sink;
+  ThermoController controller(settings, authorizer, sink);
+  controller.onInsideTemperature(1.0f, 0);
+  controller.update(false, 0);
+  TEST_ASSERT_NOT_EQUAL(0, controller.state().buzzerToneHz);
+  controller.onCommand(thermo::makeCommand(CommandType::Silence, "Serial"), 0);
+  controller.update(false, 0);
+  TEST_ASSERT_EQUAL_UINT16(0, controller.state().buzzerToneHz);
+}
+
+void test_statistics_and_dew_point_are_exposed() {
+  RecordingSink sink;
+  ThermoController controller(settings, authorizer, sink);
+  controller.onAmbient(25.0f, 50.0f);
+  controller.onInsideTemperature(5.0f, 0);
+  controller.onInsideTemperature(6.0f, 60000);
+  controller.update(false, 60000);
+  TEST_ASSERT_TRUE(controller.state().dewPointC.has_value());
+  TEST_ASSERT_FLOAT_WITHIN(0.3f, 13.9f, *controller.state().dewPointC);
+  TEST_ASSERT_EQUAL_FLOAT(5.0f, *controller.state().temperature.minC);
+  TEST_ASSERT_EQUAL_FLOAT(6.0f, *controller.state().temperature.maxC);
+  TEST_ASSERT_EQUAL_FLOAT(100.0f, controller.state().temperature.timeInRangePct);
 }
 
 int main() {
@@ -143,12 +208,17 @@ int main() {
   RUN_TEST(test_lid_open_at_boot_is_not_forced);
   RUN_TEST(test_fan_runs_while_warm_and_stops_with_open_lid);
   RUN_TEST(test_authorized_card_unlocks_and_lid_closing_relocks);
-  RUN_TEST(test_unknown_card_is_denied_with_low_tone);
+  RUN_TEST(test_unknown_card_is_denied);
   RUN_TEST(test_repeated_card_read_is_ignored);
   RUN_TEST(test_remote_unlock_command);
   RUN_TEST(test_silence_command_mutes_active_alarm);
   RUN_TEST(test_missing_inside_reading_raises_sensor_fault);
   RUN_TEST(test_distance_ignored_with_open_lid);
   RUN_TEST(test_capacity_high_event);
+  RUN_TEST(test_item_removed_is_attributed_to_card_holder);
+  RUN_TEST(test_item_added_after_forced_opening_has_unknown_user);
+  RUN_TEST(test_small_occupancy_change_is_ignored);
+  RUN_TEST(test_alarm_sound_follows_reason_and_silence);
+  RUN_TEST(test_statistics_and_dew_point_are_exposed);
   return UNITY_END();
 }

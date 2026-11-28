@@ -19,10 +19,8 @@ struct AlarmSettings {
   uint32_t silenceMs = 300000;
   uint32_t preCoolingMaxMs = 3600000;
   uint32_t doorOpenMaxMs = 60000;
-  uint32_t beepHalfPeriodMs = 500;
-  uint16_t alarmToneHz = 2000;
-  uint16_t deniedToneHz = 400;
-  uint32_t deniedToneMs = 600;
+  uint32_t doorReminderAfterMs = 30000;
+  uint32_t doorReminderEveryMs = 10000;
 };
 
 struct AccessSettings {
@@ -36,6 +34,8 @@ struct OccupancySettings {
   float fullDistanceCm;
   int highPercent = 90;
   int normalPercent = 80;
+  int itemChangeMinPercent = 10;
+  uint32_t itemSettleMs = 2000;
 };
 
 struct ThermoSettings {

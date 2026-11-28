@@ -39,7 +39,23 @@ void LockServo::setLocked(bool locked, uint32_t nowMs) {
   releasePending_ = false;
 }
 
+void LockServo::nudge(uint32_t nowMs) {
+  if (moving_ || toUs_ != config_.lockedUs) return;
+  attachIfNeeded();
+  nudging_ = true;
+  nudgeStartedAtMs_ = nowMs;
+}
+
 void LockServo::update(uint32_t nowMs) {
+  if (nudging_) {
+    const uint32_t step = (nowMs - nudgeStartedAtMs_) / config_.nudgeStepMs;
+    if (step >= 4 || moving_) {
+      nudging_ = false;
+      servo_.writeMicroseconds(toUs_);
+    } else {
+      servo_.writeMicroseconds(step % 2 == 0 ? config_.lockedUs + config_.nudgeUs : config_.lockedUs);
+    }
+  }
   if (releasePending_ && nowMs - arrivedAtMs_ >= config_.releaseDelayMs) {
     release();
     releasePending_ = false;

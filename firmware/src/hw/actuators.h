@@ -15,6 +15,8 @@ struct LockServoConfig {
   uint32_t travelMs;
   uint32_t releaseDelayMs;
   bool releaseWhenUnlocked;
+  uint16_t nudgeUs;
+  uint32_t nudgeStepMs;
 };
 
 class LockServo {
@@ -25,6 +27,7 @@ class LockServo {
   void moveToBlocking(uint16_t targetUs);
   void release();
   void update(uint32_t nowMs);
+  void nudge(uint32_t nowMs);
   bool moving() const { return moving_; }
 
  private:
@@ -39,6 +42,8 @@ class LockServo {
   bool moving_ = false;
   bool releasePending_ = false;
   uint32_t arrivedAtMs_ = 0;
+  bool nudging_ = false;
+  uint32_t nudgeStartedAtMs_ = 0;
 };
 
 class Fan {
@@ -51,9 +56,11 @@ class Fan {
   uint8_t pin_;
 };
 
+enum class BuzzerDrive { Level, Tone };
+
 class Buzzer {
  public:
-  Buzzer(uint8_t pin, bool active) : pin_(pin), active_(active) {}
+  Buzzer(uint8_t pin, BuzzerDrive drive) : pin_(pin), active_(drive == BuzzerDrive::Level) {}
   void begin();
   void play(uint16_t toneHz);
 

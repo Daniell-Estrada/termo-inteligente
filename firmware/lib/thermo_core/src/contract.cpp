@@ -52,6 +52,14 @@ const char* eventTypeCode(EventType type) {
       return "CAPACITY_HIGH";
     case EventType::CapacityNormal:
       return "CAPACITY_NORMAL";
+    case EventType::SafeRangeReached:
+      return "SAFE_RANGE_REACHED";
+    case EventType::ItemAdded:
+      return "ITEM_ADDED";
+    case EventType::ItemRemoved:
+      return "ITEM_REMOVED";
+    case EventType::SelfTest:
+      return "SELF_TEST";
   }
   return "SYSTEM_STARTED";
 }

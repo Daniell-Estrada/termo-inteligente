@@ -66,6 +66,18 @@ bool telegramNotification(const thermo::Event& event, const thermo::ThermoState&
     case thermo::EventType::DoorForced:
       thermo::copyText(buffer, capacity, t::DOOR_FORCED);
       return true;
+    case thermo::EventType::SafeRangeReached:
+      thermo::copyText(buffer, capacity, t::SAFE_RANGE_REACHED);
+      return true;
+    case thermo::EventType::ItemRemoved:
+      std::snprintf(buffer, capacity, t::ITEM_REMOVED_FORMAT, event.detail);
+      return true;
+    case thermo::EventType::ItemAdded:
+      std::snprintf(buffer, capacity, t::ITEM_ADDED_FORMAT, event.detail);
+      return true;
+    case thermo::EventType::SelfTest:
+      std::snprintf(buffer, capacity, t::SELF_TEST_FORMAT, event.detail);
+      return true;
     case thermo::EventType::CapacityHigh:
       std::snprintf(buffer, capacity, t::CAPACITY_HIGH_FORMAT, event.detail);
       return true;

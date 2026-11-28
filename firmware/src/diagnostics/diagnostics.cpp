@@ -4,6 +4,7 @@
 
 #include "config.h"
 #include "hw/actuators.h"
+#include "hw/board.h"
 #include "hw/oled_display.h"
 #include "hw/sensors.h"
 
@@ -26,11 +27,9 @@ hw::UltrasonicSensor ultrasonic(config::pin::ULTRASONIC_TRIG, config::pin::ULTRA
 hw::LidSwitch lidSwitch(config::pin::LID_SWITCH, config::LID_OPEN_WHEN_HIGH);
 hw::CardReader cardReader(config::pin::RFID_SS, config::pin::RFID_RST, config::pin::RFID_SCK, config::pin::RFID_MISO,
                           config::pin::RFID_MOSI);
-hw::LockServo lockServo({config::pin::SERVO, config::SERVO_MIN_US, config::SERVO_MAX_US, config::SERVO_LOCKED_US,
-                         config::SERVO_UNLOCKED_US, config::SERVO_TRAVEL_MS, config::SERVO_RELEASE_DELAY_MS,
-                         config::SERVO_RELEASE_WHEN_UNLOCKED});
+hw::LockServo lockServo(hw::lockServoConfig());
 hw::Fan fan(config::pin::FAN);
-hw::Buzzer activeBuzzer(config::pin::BUZZER, true);
+hw::Buzzer activeBuzzer(config::pin::BUZZER, hw::BuzzerDrive::Level);
 hw::OledDisplay oled(config::pin::I2C_SDA, config::pin::I2C_SCL);
 
 void result(const char* component, bool ok, const String& detail) {

@@ -18,7 +18,10 @@ AlarmReason AlarmManager::evaluate(const AlarmInputs& inputs) const {
 AlarmReason AlarmManager::update(const AlarmInputs& inputs, uint32_t nowMs) {
   const bool insideInRange = !inputs.insideSensorFault && inputs.insideC && *inputs.insideC >= temperature_.safeMinC &&
                              *inputs.insideC <= temperature_.safeMaxC;
-  if (insideInRange) reachedSafeRange_ = true;
+  if (insideInRange && !reachedSafeRange_) {
+    reachedSafeRange_ = true;
+    events_.publish(makeEvent(EventType::SafeRangeReached));
+  }
   preCooling_ = !reachedSafeRange_ && nowMs < settings_.preCoolingMaxMs;
   reason_ = evaluate(inputs);
   confirmTransition(nowMs);
@@ -47,17 +50,6 @@ void AlarmManager::silence(uint32_t nowMs) {
 
 bool AlarmManager::silenced(uint32_t nowMs) const {
   return hasSilence_ && static_cast<int32_t>(silencedUntilMs_ - nowMs) > 0;
-}
-
-uint16_t buzzerToneHz(bool alarmActive, bool silenced, std::optional<uint32_t> msSinceCardDenied, uint32_t nowMs,
-                      const AlarmSettings& settings) {
-  if (alarmActive) {
-    if (silenced) return 0;
-    const bool beepPhase = (nowMs / settings.beepHalfPeriodMs) % 2 == 0;
-    return beepPhase ? settings.alarmToneHz : 0;
-  }
-  if (msSinceCardDenied && *msSinceCardDenied < settings.deniedToneMs) return settings.deniedToneHz;
-  return 0;
 }
 
 }

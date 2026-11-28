@@ -26,7 +26,6 @@ constexpr uint8_t I2C_SCL = 22;
 
 constexpr uint32_t SERIAL_BAUD = 115200;
 
-constexpr bool BUZZER_IS_ACTIVE = true;
 constexpr bool LID_OPEN_WHEN_HIGH = true;
 
 constexpr uint16_t SERVO_MIN_US = 500;
@@ -36,6 +35,8 @@ constexpr uint16_t SERVO_UNLOCKED_US = 500;
 constexpr uint32_t SERVO_TRAVEL_MS = 300;
 constexpr uint32_t SERVO_RELEASE_DELAY_MS = 50;
 constexpr bool SERVO_RELEASE_WHEN_UNLOCKED = true;
+constexpr uint16_t SERVO_NUDGE_US = 56;
+constexpr uint32_t SERVO_NUDGE_STEP_MS = 110;
 
 constexpr float EMPTY_BOX_DISTANCE_CM = 10.4f;
 constexpr float FULL_BOX_DISTANCE_CM = 4.0f;
@@ -45,8 +46,10 @@ constexpr uint32_t INSIDE_READ_PERIOD_MS = 1000;
 constexpr uint32_t AMBIENT_READ_PERIOD_MS = 2000;
 constexpr uint32_t DISTANCE_READ_PERIOD_MS = 1000;
 constexpr uint32_t CSV_LOG_PERIOD_MS = 2000;
-constexpr uint32_t DISPLAY_REFRESH_PERIOD_MS = 500;
-constexpr uint32_t DISPLAY_MESSAGE_MS = 2000;
+constexpr uint32_t DISPLAY_REFRESH_PERIOD_MS = 100;
+constexpr uint32_t DISPLAY_OVERLAY_MS = 2500;
+constexpr uint32_t DISPLAY_PAGE_MS = 4000;
+constexpr uint32_t BOOT_FAN_PULSE_MS = 600;
 constexpr uint32_t SHARED_STATE_PERIOD_MS = 500;
 constexpr uint32_t CONTROL_LOOP_DELAY_MS = 20;
 

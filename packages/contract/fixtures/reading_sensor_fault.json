@@ -1,1 +1,1 @@
-{"v":3,"ts":{".sv":"timestamp"},"seq":8,"t_in":null,"t_out":null,"hum":null,"dist":null,"occupancy":23,"door_open":false,"fan_on":false,"locked":true,"alarm":true,"alarm_reason":"SENSOR_FAULT","sensor_error":true,"uptime":3605}
+{"v":3,"ts":{".sv":"timestamp"},"seq":8,"t_in":null,"t_out":null,"hum":null,"dew_point":null,"dist":null,"occupancy":23,"door_open":false,"fan_on":false,"locked":true,"alarm":true,"alarm_reason":"SENSOR_FAULT","sensor_error":true,"t_min":null,"t_max":null,"mkt":null,"trend":null,"eta_min":null,"eta_safe_min":null,"in_range_pct":0.0,"uptime":3605}

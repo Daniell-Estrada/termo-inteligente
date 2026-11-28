@@ -1,11 +1,18 @@
 #include "thermo_controller.h"
 
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
+#include "sound.h"
 #include "text.h"
 
 namespace thermo {
+
+namespace {
+constexpr const char* UNKNOWN_USER = "?";
+}
 
 ThermoController::ThermoController(const ThermoSettings& settings, const CardAuthorizer& authorizer, EventSink& events)
     : settings_(settings),
@@ -15,32 +22,49 @@ ThermoController::ThermoController(const ThermoSettings& settings, const CardAut
       alarms_(settings.temperature, settings.alarm, events),
       lock_(settings.access, events),
       occupancy_(settings.occupancy),
-      lid_(settings.access.lidDebounceMs) {}
+      lid_(settings.access.lidDebounceMs),
+      stats_(settings.temperature) {}
 
 void ThermoController::start(bool lidOpenRaw, uint32_t nowMs) {
   lid_.reset(lidOpenRaw, nowMs);
   lock_.assumeLid(lidOpenRaw, nowMs);
+  wasLidOpen_ = lidOpenRaw;
   events_.publish(makeEvent(EventType::SystemStarted));
   refreshState(nowMs);
 }
 
-void ThermoController::onInsideTemperature(std::optional<float> insideC) {
+void ThermoController::onInsideTemperature(std::optional<float> insideC, uint32_t nowMs) {
   insideSensorFault_ = !insideC.has_value();
-  if (insideC) insideC_ = insideC;
+  if (!insideC) return;
+  insideC_ = insideC;
+  stats_.add(*insideC, nowMs);
 }
 
 void ThermoController::onAmbient(std::optional<float> temperatureC, std::optional<float> humidityPct) {
   ambient_.update(temperatureC, humidityPct);
 }
 
-void ThermoController::onDistance(std::optional<float> distanceCm) {
+void ThermoController::onDistance(std::optional<float> distanceCm, uint32_t nowMs) {
   if (!distanceCm || lock_.lidOpen()) return;
   const CapacityChange change = occupancy_.update(*distanceCm);
+  if (lidClosedAtMs_ && nowMs - *lidClosedAtMs_ >= settings_.occupancy.itemSettleMs) {
+    if (occupancyBeforeOpenPct_) reportItemChange(*occupancyBeforeOpenPct_, occupancy_.percent());
+    lidClosedAtMs_.reset();
+    occupancyBeforeOpenPct_.reset();
+  }
   if (change == CapacityChange::None) return;
   char detail[EVENT_DETAIL_SIZE];
   std::snprintf(detail, sizeof(detail), "%d%%", occupancy_.percent());
   events_.publish(makeEvent(change == CapacityChange::BecameHigh ? EventType::CapacityHigh : EventType::CapacityNormal,
                             detail));
+}
+
+void ThermoController::reportItemChange(int previousPct, int currentPct) {
+  const int delta = currentPct - previousPct;
+  if (std::abs(delta) < settings_.occupancy.itemChangeMinPercent) return;
+  char detail[EVENT_DETAIL_SIZE];
+  std::snprintf(detail, sizeof(detail), "%.20s %+d%%", openedBy_, std::clamp(delta, -100, 100));
+  events_.publish(makeEvent(delta > 0 ? EventType::ItemAdded : EventType::ItemRemoved, detail));
 }
 
 void ThermoController::onCard(const char* uid, uint32_t nowMs) {
@@ -50,16 +74,11 @@ void ThermoController::onCard(const char* uid, uint32_t nowMs) {
   lastCardAtMs_ = nowMs;
   if (repeated) return;
   if (const char* holder = authorizer_.holderOf(uid)) {
-    grantAccess(holder, nowMs);
+    lock_.unlock(holder, nowMs);
+    events_.publish(makeEvent(EventType::AccessGranted, holder));
     return;
   }
-  cardDeniedAtMs_ = nowMs;
   events_.publish(makeEvent(EventType::AccessDenied, uid));
-}
-
-void ThermoController::grantAccess(const char* holder, uint32_t nowMs) {
-  lock_.unlock(holder, nowMs);
-  events_.publish(makeEvent(EventType::AccessGranted, holder));
 }
 
 void ThermoController::onCommand(const Command& command, uint32_t nowMs) {
@@ -72,8 +91,21 @@ void ThermoController::onCommand(const Command& command, uint32_t nowMs) {
   events_.publish(makeEvent(EventType::BuzzerSilenced, command.source));
 }
 
+void ThermoController::trackLidTransitions(uint32_t nowMs) {
+  const bool open = lock_.lidOpen();
+  if (open && !wasLidOpen_) {
+    occupancyBeforeOpenPct_ = occupancy_.distanceCm() ? std::optional<int>(occupancy_.percent()) : std::nullopt;
+    copyText(openedBy_, sizeof(openedBy_), lock_.openedWithoutPermission() ? UNKNOWN_USER : lock_.lastUser());
+    lidClosedAtMs_.reset();
+  } else if (!open && wasLidOpen_) {
+    lidClosedAtMs_ = nowMs;
+  }
+  wasLidOpen_ = open;
+}
+
 void ThermoController::update(bool lidOpenRaw, uint32_t nowMs) {
   lock_.updateLid(lid_.update(lidOpenRaw, nowMs), nowMs);
+  trackLidTransitions(nowMs);
   const std::optional<float> inside = insideSensorFault_ ? std::nullopt : insideC_;
   const std::optional<AmbientReading> ambient = ambient_.current();
   const std::optional<float> ambientC = ambient ? std::optional<float>(ambient->temperatureC) : std::nullopt;
@@ -84,24 +116,33 @@ void ThermoController::update(bool lidOpenRaw, uint32_t nowMs) {
   refreshState(nowMs);
 }
 
+uint16_t ThermoController::soundAt(uint32_t nowMs) const {
+  if (alarms_.active()) return alarms_.silenced(nowMs) ? 0 : alarmPatternHz(alarms_.reason(), nowMs);
+  if (!lock_.lidOpen()) return 0;
+  return doorReminderHz(lock_.lidOpenForMs(nowMs), settings_.alarm.doorReminderAfterMs,
+                        settings_.alarm.doorReminderEveryMs);
+}
+
 void ThermoController::refreshState(uint32_t nowMs) {
   state_.insideC = insideC_;
   state_.insideSensorFault = insideSensorFault_;
   state_.ambient = ambient_.current();
+  state_.dewPointC =
+      state_.ambient ? dewPointC(state_.ambient->temperatureC, state_.ambient->humidityPct) : std::nullopt;
   state_.distanceCm = occupancy_.distanceCm();
   state_.occupancyPct = occupancy_.percent();
   state_.lidOpen = lock_.lidOpen();
+  state_.lidOpenForMs = lock_.lidOpenForMs(nowMs);
   state_.fanOn = fan_.demand() && !lock_.lidOpen();
   state_.locked = lock_.locked();
   state_.alarmReason = alarms_.reason();
   state_.preCooling = alarms_.preCooling();
   state_.buzzerSilenced = alarms_.silenced(nowMs);
-  const std::optional<uint32_t> sinceDenied =
-      cardDeniedAtMs_ ? std::optional<uint32_t>(nowMs - *cardDeniedAtMs_) : std::nullopt;
-  state_.buzzerToneHz = buzzerToneHz(alarms_.active(), state_.buzzerSilenced, sinceDenied, nowMs, settings_.alarm);
+  state_.buzzerToneHz = soundAt(nowMs);
   state_.unlockRemainingMs = lock_.unlockRemainingMs(nowMs);
   copyText(state_.lastUser, sizeof(state_.lastUser), lock_.lastUser());
   state_.uptimeS = nowMs / 1000;
+  state_.temperature = stats_.summary();
 }
 
 }

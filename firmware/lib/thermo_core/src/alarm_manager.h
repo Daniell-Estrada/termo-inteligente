@@ -46,7 +46,4 @@ class AlarmManager {
   uint32_t silencedUntilMs_ = 0;
 };
 
-uint16_t buzzerToneHz(bool alarmActive, bool silenced, std::optional<uint32_t> msSinceCardDenied, uint32_t nowMs,
-                      const AlarmSettings& settings);
-
 }

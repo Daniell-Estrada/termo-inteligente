@@ -1,11 +1,14 @@
 #include <Arduino.h>
 
+#include <cstdio>
+
 #include "app/periodic.h"
 #include "app/serial_console.h"
 #include "card_authorizer.h"
 #include "config.h"
 #include "event_sink.h"
 #include "hw/actuators.h"
+#include "hw/board.h"
 #include "hw/oled_display.h"
 #include "hw/sensors.h"
 #include "net/command_sources.h"
@@ -14,7 +17,10 @@
 #include "net/rtos.h"
 #include "secrets.h"
 #include "thermo_controller.h"
-#include "ui/status_screen.h"
+#include "ui/boot_sequence.h"
+#include "ui/dashboard.h"
+#include "ui/feedback.h"
+#include "ui/strings_es.h"
 
 namespace {
 
@@ -36,23 +42,26 @@ hw::UltrasonicSensor ultrasonic(config::pin::ULTRASONIC_TRIG, config::pin::ULTRA
 hw::LidSwitch lidSwitch(config::pin::LID_SWITCH, config::LID_OPEN_WHEN_HIGH);
 hw::CardReader cardReader(config::pin::RFID_SS, config::pin::RFID_RST, config::pin::RFID_SCK, config::pin::RFID_MISO,
                           config::pin::RFID_MOSI);
-hw::LockServo lockServo({config::pin::SERVO, config::SERVO_MIN_US, config::SERVO_MAX_US, config::SERVO_LOCKED_US,
-                         config::SERVO_UNLOCKED_US, config::SERVO_TRAVEL_MS, config::SERVO_RELEASE_DELAY_MS,
-                         config::SERVO_RELEASE_WHEN_UNLOCKED});
+hw::LockServo lockServo(hw::lockServoConfig());
 hw::Fan fan(config::pin::FAN);
-hw::Buzzer buzzer(config::pin::BUZZER, config::BUZZER_IS_ACTIVE);
+hw::Buzzer buzzer(config::pin::BUZZER, hw::BUZZER_DRIVE);
 hw::OledDisplay oled(config::pin::I2C_SDA, config::pin::I2C_SCL);
 
 net::LogQueue logQueue(LOG_QUEUE_LENGTH);
 net::EventQueue eventQueue(EVENT_QUEUE_LENGTH);
 net::CommandQueue commandQueue(COMMAND_QUEUE_LENGTH);
 net::SharedState sharedState;
+net::NetworkStatus networkStatus;
 net::QueueEventSink networkSink(eventQueue);
 
 app::SerialConsole console(Serial, logQueue);
-ui::StatusScreen screen(oled, settings.temperature, config::DISPLAY_MESSAGE_MS);
-thermo::EventFanOut<3> events({&console, &screen, &networkSink});
+ui::SoundEffects sounds;
+ui::LockHaptics haptics(lockServo);
+extern ui::Dashboard dashboard;
+thermo::EventFanOut<5> events({&console, &networkSink, &sounds, &haptics, &dashboard});
 thermo::ThermoController controller(settings, authorizer, events);
+ui::Dashboard dashboard(oled, settings, controller.temperatureStats(),
+                        {config::DISPLAY_OVERLAY_MS, config::DISPLAY_PAGE_MS});
 
 net::FirebaseClient firebase(secrets::FIREBASE_URL, secrets::FIREBASE_SECRET, config::HTTP_TIMEOUT_MS, logQueue);
 net::TelegramChannel telegram(secrets::TELEGRAM_BOT_TOKEN, secrets::TELEGRAM_CHAT_ID, sharedState, logQueue);
@@ -61,7 +70,8 @@ net::NetworkService network({secrets::WIFI_SSID, secrets::WIFI_PASSWORD},
                             {config::FIREBASE_CURRENT_PERIOD_MS, config::FIREBASE_HISTORY_PERIOD_MS,
                              config::TELEGRAM_POLL_PERIOD_MS, config::APP_COMMAND_POLL_PERIOD_MS,
                              config::WIFI_RETRY_PERIOD_MS, config::NETWORK_TASK_IDLE_MS},
-                            sharedState, eventQueue, commandQueue, logQueue, firebase, telegram, appCommands);
+                            sharedState, networkStatus, eventQueue, commandQueue, logQueue, firebase, telegram,
+                            appCommands);
 
 app::Periodic insideTimer(config::INSIDE_READ_PERIOD_MS);
 app::Periodic ambientTimer(config::AMBIENT_READ_PERIOD_MS);
@@ -70,29 +80,73 @@ app::Periodic displayTimer(config::DISPLAY_REFRESH_PERIOD_MS);
 app::Periodic shareTimer(config::SHARED_STATE_PERIOD_MS);
 app::Periodic csvTimer(config::CSV_LOG_PERIOD_MS);
 
-void reportHardware() {
+bool probeDisplay() { return oled.ready(); }
+
+bool probeInside() { return insideProbe.readBlocking().has_value(); }
+
+bool probeAmbient() {
+  const hw::AmbientSample sample = ambientSensor.read();
+  return sample.temperatureC.has_value() && sample.humidityPct.has_value();
+}
+
+bool probeUltrasonic() { return ultrasonic.measureCm().has_value(); }
+
+bool probeCardReader() { return hw::CardReader::isChipVersionValid(cardReader.chipVersion()); }
+
+bool probeFan() {
+  fan.set(true);
+  delay(config::BOOT_FAN_PULSE_MS);
+  fan.set(false);
+  return true;
+}
+
+bool probeServo() {
+  lockServo.moveToBlocking(config::SERVO_LOCKED_US + config::SERVO_NUDGE_US);
+  lockServo.moveToBlocking(config::SERVO_LOCKED_US);
+  return true;
+}
+
+bool probeBuzzer() { return true; }
+
+const ui::SelfTestItem SELF_TEST[] = {
+    {ui::es::oled::PART_DISPLAY, probeDisplay},     {ui::es::oled::PART_PROBE, probeInside},
+    {ui::es::oled::PART_AMBIENT, probeAmbient},     {ui::es::oled::PART_ULTRASONIC, probeUltrasonic},
+    {ui::es::oled::PART_RFID, probeCardReader},     {ui::es::oled::PART_FAN, probeFan},
+    {ui::es::oled::PART_SERVO, probeServo},         {ui::es::oled::PART_BUZZER, probeBuzzer},
+};
+constexpr size_t SELF_TEST_COUNT = sizeof(SELF_TEST) / sizeof(SELF_TEST[0]);
+
+void beginHardware() {
+  lidSwitch.begin();
+  ultrasonic.begin();
+  fan.begin();
+  buzzer.begin();
+  lockServo.begin();
+  ambientSensor.begin();
+  insideProbe.begin();
   const uint8_t oledAddress = oled.begin();
-  if (oledAddress != 0) {
-    console.info("LOG,oled found at 0x%02X", oledAddress);
-  } else {
-    console.info("LOG,oled not found (check SDA=21, SCL=22, VCC 3.3V)");
-  }
-  if (!insideProbe.begin()) console.info("LOG,ds18b20 not detected (check DATA on GPIO 4 and 4.7k pull-up)");
   const uint8_t rfidVersion = cardReader.begin();
-  if (hw::CardReader::isChipVersionValid(rfidVersion)) {
-    console.info("LOG,rc522 detected, version 0x%02X", rfidVersion);
-  } else {
-    console.info("LOG,rc522 not responding (check SPI wiring and 3.3V)");
-  }
+  console.info("LOG,oled %s 0x%02X", oledAddress != 0 ? "found at" : "not found", oledAddress);
+  console.info("LOG,rc522 version 0x%02X%s", rfidVersion,
+               hw::CardReader::isChipVersionValid(rfidVersion) ? "" : " (not responding)");
+}
+
+void runBootSequence() {
+  ui::BootSequence boot(oled, buzzer);
+  boot.playSplash();
+  const int passed = boot.runSelfTest(SELF_TEST, SELF_TEST_COUNT);
+  char detail[thermo::EVENT_DETAIL_SIZE];
+  std::snprintf(detail, sizeof(detail), "%d/%d", passed, static_cast<int>(SELF_TEST_COUNT));
+  events.publish(thermo::makeEvent(thermo::EventType::SelfTest, detail));
 }
 
 void readSensors(uint32_t now) {
-  if (insideTimer.due(now)) controller.onInsideTemperature(insideProbe.readAndRequestNext());
+  if (insideTimer.due(now)) controller.onInsideTemperature(insideProbe.readAndRequestNext(), now);
   if (ambientTimer.due(now)) {
     const hw::AmbientSample sample = ambientSensor.read();
     controller.onAmbient(sample.temperatureC, sample.humidityPct);
   }
-  if (distanceTimer.due(now) && !controller.state().lidOpen) controller.onDistance(ultrasonic.measureCm());
+  if (distanceTimer.due(now) && !controller.state().lidOpen) controller.onDistance(ultrasonic.measureCm(), now);
 }
 
 void readAccessInputs(uint32_t now) {
@@ -111,10 +165,10 @@ void readAccessInputs(uint32_t now) {
 void driveOutputs(uint32_t now) {
   const thermo::ThermoState& state = controller.state();
   fan.set(state.fanOn);
-  buzzer.play(state.buzzerToneHz);
+  buzzer.play(sounds.mix(state, now));
   lockServo.setLocked(state.locked, now);
   lockServo.update(now);
-  if (displayTimer.due(now)) screen.render(state, now);
+  if (displayTimer.due(now)) dashboard.render(state, networkStatus.snapshot(), now);
   if (shareTimer.due(now)) sharedState.store(state);
   if (csvTimer.due(now)) console.printCsv(state);
 }
@@ -124,14 +178,9 @@ void driveOutputs(uint32_t now) {
 void setup() {
   Serial.begin(config::SERIAL_BAUD);
   Serial.setTimeout(SERIAL_READ_TIMEOUT_MS);
-  lidSwitch.begin();
-  ultrasonic.begin();
-  fan.begin();
-  buzzer.begin();
-  lockServo.begin();
-  ambientSensor.begin();
-  reportHardware();
-  screen.showBoot();
+  beginHardware();
+  runBootSequence();
+  insideProbe.begin();
   controller.start(lidSwitch.isOpen(), millis());
   sharedState.store(controller.state());
   network.start(config::NETWORK_TASK_STACK_BYTES, NETWORK_CORE);

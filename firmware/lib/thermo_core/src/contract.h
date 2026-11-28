@@ -38,6 +38,10 @@ enum class EventType : uint8_t {
   AlarmCleared,
   CapacityHigh,
   CapacityNormal,
+  SafeRangeReached,
+  ItemAdded,
+  ItemRemoved,
+  SelfTest,
 };
 
 enum class CommandType : uint8_t {

@@ -4,6 +4,7 @@
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
 
+#include <atomic>
 #include <cstdarg>
 #include <cstddef>
 #include <cstdio>
@@ -66,6 +67,41 @@ class SharedState {
  private:
   SemaphoreHandle_t mutex_;
   thermo::ThermoState state_{};
+};
+
+struct NetworkSnapshot {
+  bool wifiConfigured;
+  bool wifiConnected;
+  int rssiDbm;
+  bool cloudConfigured;
+  bool cloudOk;
+  bool telegramEnabled;
+};
+
+class NetworkStatus {
+ public:
+  void setConfigured(bool wifi, bool cloud, bool telegram) {
+    wifiConfigured_ = wifi;
+    cloudConfigured_ = cloud;
+    telegramEnabled_ = telegram;
+  }
+  void setWifi(bool connected, int rssiDbm) {
+    wifiConnected_ = connected;
+    rssiDbm_ = rssiDbm;
+  }
+  void setCloudOk(bool ok) { cloudOk_ = ok; }
+
+  NetworkSnapshot snapshot() const {
+    return NetworkSnapshot{wifiConfigured_, wifiConnected_, rssiDbm_, cloudConfigured_, cloudOk_, telegramEnabled_};
+  }
+
+ private:
+  std::atomic<bool> wifiConfigured_{false};
+  std::atomic<bool> wifiConnected_{false};
+  std::atomic<int> rssiDbm_{0};
+  std::atomic<bool> cloudConfigured_{false};
+  std::atomic<bool> cloudOk_{false};
+  std::atomic<bool> telegramEnabled_{false};
 };
 
 using EventQueue = RtosQueue<thermo::Event>;

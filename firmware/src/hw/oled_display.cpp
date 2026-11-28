@@ -17,6 +17,7 @@ constexpr int16_t LINE3_Y = 38;
 constexpr int16_t LINE4_Y = 52;
 constexpr int16_t MESSAGE_LINE1_Y = 20;
 constexpr int16_t MESSAGE_LINE2_Y = 36;
+constexpr uint32_t I2C_FAST_HZ = 400000;
 }
 
 OledDisplay::OledDisplay(uint8_t sdaPin, uint8_t sclPin)
@@ -28,6 +29,8 @@ uint8_t OledDisplay::begin() {
     Wire.beginTransmission(address);
     if (Wire.endTransmission() == 0 && oled_.begin(SSD1306_SWITCHCAPVCC, address)) {
       address_ = address;
+      Wire.setClock(I2C_FAST_HZ);
+      oled_.cp437(true);
       return address_;
     }
   }
@@ -63,6 +66,17 @@ void OledDisplay::drawMessage(const char* line1, const char* line2) {
   printLine(MESSAGE_LINE1_Y, line1, SMALL_LINE_CHARS);
   printLine(MESSAGE_LINE2_Y, line2, SMALL_LINE_CHARS);
   oled_.display();
+}
+
+void OledDisplay::clear() {
+  oled_.clearDisplay();
+  oled_.setTextColor(SSD1306_WHITE);
+  oled_.setTextSize(1);
+  oled_.setTextWrap(false);
+}
+
+void OledDisplay::present() {
+  if (ready()) oled_.display();
 }
 
 void OledDisplay::fill() {

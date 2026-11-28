@@ -24,9 +24,9 @@ struct WifiCredentials {
 
 class NetworkService {
  public:
-  NetworkService(const WifiCredentials& wifi, const NetworkTiming& timing, SharedState& state, EventQueue& events,
-                 CommandQueue& commands, LogQueue& log, FirebaseClient& firebase, TelegramChannel& telegram,
-                 AppCommandChannel& appCommands);
+  NetworkService(const WifiCredentials& wifi, const NetworkTiming& timing, SharedState& state, NetworkStatus& status,
+                 EventQueue& events, CommandQueue& commands, LogQueue& log, FirebaseClient& firebase,
+                 TelegramChannel& telegram, AppCommandChannel& appCommands);
 
   void start(uint32_t stackBytes, uint8_t core);
 
@@ -41,6 +41,7 @@ class NetworkService {
   WifiCredentials wifi_;
   NetworkTiming timing_;
   SharedState& state_;
+  NetworkStatus& status_;
   EventQueue& events_;
   CommandQueue& commands_;
   LogQueue& log_;

@@ -12,11 +12,12 @@ constexpr size_t COMMAND_BATCH = 4;
 }
 
 NetworkService::NetworkService(const WifiCredentials& wifi, const NetworkTiming& timing, SharedState& state,
-                               EventQueue& events, CommandQueue& commands, LogQueue& log, FirebaseClient& firebase,
-                               TelegramChannel& telegram, AppCommandChannel& appCommands)
+                               NetworkStatus& status, EventQueue& events, CommandQueue& commands, LogQueue& log,
+                               FirebaseClient& firebase, TelegramChannel& telegram, AppCommandChannel& appCommands)
     : wifi_(wifi),
       timing_(timing),
       state_(state),
+      status_(status),
       events_(events),
       commands_(commands),
       log_(log),
@@ -25,7 +26,9 @@ NetworkService::NetworkService(const WifiCredentials& wifi, const NetworkTiming&
       appCommands_(appCommands) {}
 
 void NetworkService::start(uint32_t stackBytes, uint8_t core) {
-  if (wifi_.ssid == nullptr || *wifi_.ssid == '\0') {
+  const bool wifiConfigured = wifi_.ssid != nullptr && *wifi_.ssid != '\0';
+  status_.setConfigured(wifiConfigured, firebase_.configured(), telegram_.enabled());
+  if (!wifiConfigured) {
     log_.printf("network disabled: WIFI_SSID is empty in secrets.h");
     return;
   }
@@ -55,7 +58,9 @@ void NetworkService::run() {
 }
 
 bool NetworkService::ensureWifi(uint32_t nowMs) {
-  if (WiFi.status() == WL_CONNECTED) {
+  const bool connected = WiFi.status() == WL_CONNECTED;
+  status_.setWifi(connected, connected ? WiFi.RSSI() : 0);
+  if (connected) {
     if (!wasConnected_) log_.printf("wifi connected, ip %s", WiFi.localIP().toString().c_str());
     wasConnected_ = true;
     return true;
@@ -76,7 +81,7 @@ void NetworkService::forwardEvents() {
     if (firebase_.configured()) {
       char json[thermo::EVENT_JSON_SIZE];
       thermo::serializeEvent(event, json, sizeof(json));
-      firebase_.post(thermo::paths::EVENTS, json);
+      status_.setCloudOk(firebase_.post(thermo::paths::EVENTS, json));
     }
     char message[ui::TELEGRAM_MESSAGE_SIZE];
     if (telegram_.enabled() && ui::telegramNotification(event, state_.load(), message, sizeof(message))) {
@@ -91,12 +96,12 @@ void NetworkService::publishReadings(uint32_t nowMs) {
   if (nowMs - lastCurrentMs_ > timing_.currentPeriodMs) {
     lastCurrentMs_ = nowMs;
     thermo::serializeReading(state_.load(), historySequence_, json, sizeof(json));
-    firebase_.put(thermo::paths::CURRENT, json);
+    status_.setCloudOk(firebase_.put(thermo::paths::CURRENT, json));
   }
   if (nowMs - lastHistoryMs_ > timing_.historyPeriodMs) {
     lastHistoryMs_ = nowMs;
     thermo::serializeReading(state_.load(), ++historySequence_, json, sizeof(json));
-    firebase_.post(thermo::paths::HISTORY, json);
+    status_.setCloudOk(firebase_.post(thermo::paths::HISTORY, json));
   }
 }
 

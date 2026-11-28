@@ -190,12 +190,13 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
       break;
     }
     case Overlay::SafeRange: {
-      icons::snowflake(g, 22, 34, 14, elapsedMs / 300.0f);
-      printAt(44, 18, 2, s::SAFE_RANGE_TITLE);
+      printCentered(0, 2, s::SAFE_RANGE_TITLE);
+      icons::snowflake(g, 64, 32, 11, elapsedMs / 300.0f);
       std::snprintf(line, sizeof(line), s::SAFE_RANGE_HINT_FORMAT,
                     static_cast<double>(settings_.temperature.safeMinC),
                     static_cast<double>(settings_.temperature.safeMaxC));
-      printAt(44, 40, 1, line);
+      printCentered(48, 1, line);
+      printCentered(57, 1, s::SAFE_RANGE_STORE_HINT);
       for (int i = 0; i < 6; ++i) {
         const uint32_t seed = (elapsedMs / 150 + i * 37) * 2654435761u;
         g.drawPixel(static_cast<int16_t>(seed % 128), static_cast<int16_t>((seed >> 8) % 64), ON);

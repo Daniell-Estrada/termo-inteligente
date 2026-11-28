@@ -34,6 +34,7 @@ class NetworkService {
   static void taskEntry(void* self);
   void run();
   bool ensureWifi(uint32_t nowMs);
+  void reportWifiScan();
   void forwardEvents();
   void publishReadings(uint32_t nowMs);
   void pollSource(CommandSource& source, uint32_t& lastPollMs, uint32_t periodMs, uint32_t nowMs);
@@ -49,6 +50,7 @@ class NetworkService {
   TelegramChannel& telegram_;
   AppCommandChannel& appCommands_;
   bool wasConnected_ = false;
+  bool scanReported_ = false;
   uint32_t lastWifiAttemptMs_ = 0;
   uint32_t lastCurrentMs_ = 0;
   uint32_t lastHistoryMs_ = 0;

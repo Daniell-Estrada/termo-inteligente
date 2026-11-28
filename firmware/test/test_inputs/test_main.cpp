@@ -33,6 +33,13 @@ void test_ambient_filter_keeps_last_valid_reading() {
   TEST_ASSERT_EQUAL_FLOAT(25.0f, filter.current()->temperatureC);
 }
 
+void test_ambient_filter_accepts_very_dry_hot_air() {
+  AmbientFilter filter;
+  filter.update(25.0f, 55.0f);
+  filter.update(41.0f, 3.0f);
+  TEST_ASSERT_EQUAL_FLOAT(41.0f, filter.current()->temperatureC);
+}
+
 void test_ambient_filter_faults_after_five_failures() {
   AmbientFilter filter;
   filter.update(25.0f, 55.0f);
@@ -71,6 +78,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_debouncer_ignores_short_bounce);
   RUN_TEST(test_ambient_filter_keeps_last_valid_reading);
+  RUN_TEST(test_ambient_filter_accepts_very_dry_hot_air);
   RUN_TEST(test_ambient_filter_faults_after_five_failures);
   RUN_TEST(test_occupancy_percent_is_clamped);
   RUN_TEST(test_occupancy_capacity_hysteresis);

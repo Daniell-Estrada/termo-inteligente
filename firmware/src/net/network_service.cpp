@@ -39,6 +39,11 @@ void NetworkService::taskEntry(void* self) { static_cast<NetworkService*>(self)-
 
 void NetworkService::run() {
   WiFi.mode(WIFI_STA);
+  WiFi.onEvent(
+      [this](arduino_event_id_t, arduino_event_info_t info) {
+        log_.printf("wifi disconnected, reason %u", info.wifi_sta_disconnected.reason);
+      },
+      ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.begin(wifi_.ssid, wifi_.password);
   firebase_.begin();
   telegram_.begin();
@@ -69,10 +74,26 @@ bool NetworkService::ensureWifi(uint32_t nowMs) {
   wasConnected_ = false;
   if (nowMs - lastWifiAttemptMs_ > timing_.wifiRetryPeriodMs) {
     lastWifiAttemptMs_ = nowMs;
+    if (!scanReported_) reportWifiScan();
     WiFi.disconnect();
     WiFi.begin(wifi_.ssid, wifi_.password);
   }
   return false;
+}
+
+void NetworkService::reportWifiScan() {
+  scanReported_ = true;
+  const int found = WiFi.scanNetworks();
+  for (int i = 0; i < found; ++i) {
+    if (WiFi.SSID(i) == wifi_.ssid) {
+      log_.printf("wifi target visible: channel %ld, rssi %ld dBm, auth %d", static_cast<long>(WiFi.channel(i)),
+                  static_cast<long>(WiFi.RSSI(i)), static_cast<int>(WiFi.encryptionType(i)));
+      WiFi.scanDelete();
+      return;
+    }
+  }
+  log_.printf("wifi target not visible among %d networks (is it 2.4 GHz?)", found);
+  WiFi.scanDelete();
 }
 
 void NetworkService::forwardEvents() {

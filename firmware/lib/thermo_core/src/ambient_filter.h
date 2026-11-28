@@ -12,6 +12,7 @@ struct AmbientReading {
 class AmbientFilter {
  public:
   static constexpr int MAX_CONSECUTIVE_FAILURES = 5;
+  static constexpr float MIN_VALID_HUMIDITY_PCT = 1.0f;
 
   void update(std::optional<float> temperatureC, std::optional<float> humidityPct);
   std::optional<AmbientReading> current() const;

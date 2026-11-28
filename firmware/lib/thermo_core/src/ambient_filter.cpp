@@ -3,7 +3,7 @@
 namespace thermo {
 
 bool AmbientFilter::isPlausible(float temperatureC, float humidityPct) {
-  return humidityPct >= 5.0f && humidityPct <= 100.0f && temperatureC > 1.0f && temperatureC < 60.0f;
+  return humidityPct >= MIN_VALID_HUMIDITY_PCT && humidityPct <= 100.0f && temperatureC > 1.0f && temperatureC < 60.0f;
 }
 
 void AmbientFilter::update(std::optional<float> temperatureC, std::optional<float> humidityPct) {

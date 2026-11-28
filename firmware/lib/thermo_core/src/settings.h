@@ -37,6 +37,7 @@ struct OccupancySettings {
   int highPercent = 90;
   int normalPercent = 80;
   int itemChangeMinPercent = 10;
+  float noiseMarginCm = 1.5f;
   uint32_t itemSettleMs = 2000;
 };
 

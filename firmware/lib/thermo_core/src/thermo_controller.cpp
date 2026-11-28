@@ -130,6 +130,7 @@ void ThermoController::trackLidTransitions(uint32_t nowMs) {
     lidClosedAtMs_.reset();
   } else if (!open && wasLidOpen_) {
     lidClosedAtMs_ = nowMs;
+    occupancy_.resetFilter();
   }
   wasLidOpen_ = open;
 }

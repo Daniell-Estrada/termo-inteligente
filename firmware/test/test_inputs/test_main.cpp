@@ -61,9 +61,26 @@ void test_occupancy_percent_is_clamped() {
 void test_occupancy_capacity_hysteresis() {
   OccupancySettings settings{10.4f, 4.0f};
   OccupancyEstimator occupancy(settings);
-  TEST_ASSERT_EQUAL(CapacityChange::BecameHigh, occupancy.update(4.5f));
-  TEST_ASSERT_EQUAL(CapacityChange::None, occupancy.update(5.0f));
+  TEST_ASSERT_EQUAL(CapacityChange::BecameHigh, occupancy.update(4.2f));
+  TEST_ASSERT_EQUAL(CapacityChange::None, occupancy.update(4.6f));
+  TEST_ASSERT_EQUAL(CapacityChange::None, occupancy.update(4.6f));
+  occupancy.resetFilter();
   TEST_ASSERT_EQUAL(CapacityChange::BecameNormal, occupancy.update(6.0f));
+}
+
+void test_occupancy_ignores_echo_noise_near_empty() {
+  OccupancySettings settings{10.4f, 4.0f};
+  OccupancyEstimator occupancy(settings);
+  for (float reading : {10.7f, 9.4f, 9.4f, 10.7f, 9.4f}) occupancy.update(reading);
+  TEST_ASSERT_EQUAL(0, occupancy.percent());
+}
+
+void test_occupancy_median_rejects_single_spike() {
+  OccupancySettings settings{10.4f, 4.0f};
+  OccupancyEstimator occupancy(settings);
+  for (float reading : {10.4f, 10.4f, 4.0f, 10.4f, 10.4f}) occupancy.update(reading);
+  TEST_ASSERT_EQUAL(0, occupancy.percent());
+  TEST_ASSERT_EQUAL_FLOAT(10.4f, *occupancy.distanceCm());
 }
 
 void test_card_authorizer_matches_ignoring_case() {
@@ -82,6 +99,8 @@ int main() {
   RUN_TEST(test_ambient_filter_faults_after_five_failures);
   RUN_TEST(test_occupancy_percent_is_clamped);
   RUN_TEST(test_occupancy_capacity_hysteresis);
+  RUN_TEST(test_occupancy_ignores_echo_noise_near_empty);
+  RUN_TEST(test_occupancy_median_rejects_single_spike);
   RUN_TEST(test_card_authorizer_matches_ignoring_case);
   return UNITY_END();
 }

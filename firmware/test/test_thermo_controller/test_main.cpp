@@ -123,19 +123,19 @@ void test_distance_ignored_with_open_lid() {
   controller.onDistance(7.2f, 0);
   TEST_ASSERT_EQUAL(0, controller.state().occupancyPct);
   controller.update(false, 100);
-  TEST_ASSERT_EQUAL(50, controller.state().occupancyPct);
+  TEST_ASSERT_EQUAL(34, controller.state().occupancyPct);
   controller.update(true, 200);
   controller.update(true, 300);
   controller.onDistance(4.0f, 0);
   controller.update(true, 400);
-  TEST_ASSERT_EQUAL(50, controller.state().occupancyPct);
+  TEST_ASSERT_EQUAL(34, controller.state().occupancyPct);
 }
 
 void test_capacity_high_event() {
   RecordingSink sink;
   ThermoController controller(settings, TemperatureProfile::ColdChain, authorizer, sink);
   controller.onDistance(4.2f, 0);
-  TEST_ASSERT_TRUE(sink.contains(EventType::CapacityHigh, "96%"));
+  TEST_ASSERT_TRUE(sink.contains(EventType::CapacityHigh, "95%"));
 }
 
 void test_second_card_read_closes_the_door() {
@@ -173,7 +173,7 @@ void test_item_removed_is_attributed_to_card_holder() {
   controller.onDistance(8.0f, 6000);
   TEST_ASSERT_EQUAL(0, sink.count(EventType::ItemRemoved));
   controller.onDistance(8.0f, 7200);
-  TEST_ASSERT_TRUE(sink.contains(EventType::ItemRemoved, "Daniel -47%"));
+  TEST_ASSERT_TRUE(sink.contains(EventType::ItemRemoved, "Daniel -61%"));
 }
 
 void test_item_added_after_forced_opening_has_unknown_user() {
@@ -183,7 +183,7 @@ void test_item_added_after_forced_opening_has_unknown_user() {
   controller.update(false, 10);
   openAndClose(controller, 100, 5000);
   controller.onDistance(7.2f, 8000);
-  TEST_ASSERT_TRUE(sink.contains(EventType::ItemAdded, "? +50%"));
+  TEST_ASSERT_TRUE(sink.contains(EventType::ItemAdded, "? +34%"));
 }
 
 void test_small_occupancy_change_is_ignored() {

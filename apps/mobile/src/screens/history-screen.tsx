@@ -3,18 +3,18 @@ import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { LineChart } from '@/components/line-chart';
+import { chartableCount, LineChart } from '@/components/line-chart';
 import { Card, Screen, SectionLabel } from '@/components/primitives';
 import { useHistory } from '@/hooks/thermo-data';
 import { palette, radius, space, typography } from '@/theme/tokens';
 
 const h = es.ui.history;
-const READINGS_PER_HOUR = 120;
+const HOUR_MS = 3_600_000;
 
 const RANGES = [
-  { key: 'hour', label: h.ranges.hour, limit: READINGS_PER_HOUR },
-  { key: 'sixHours', label: h.ranges.sixHours, limit: READINGS_PER_HOUR * 6 },
-  { key: 'day', label: h.ranges.day, limit: READINGS_PER_HOUR * 24 },
+  { key: 'hour', label: h.ranges.hour, windowMs: HOUR_MS },
+  { key: 'sixHours', label: h.ranges.sixHours, windowMs: HOUR_MS * 6 },
+  { key: 'day', label: h.ranges.day, windowMs: HOUR_MS * 24 },
 ] as const;
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -29,7 +29,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 export function HistoryScreen() {
   const [rangeIndex, setRangeIndex] = useState(0);
   const range = RANGES[rangeIndex] ?? RANGES[0];
-  const readings = useHistory(range.limit);
+  const { readings, startMs, endMs } = useHistory(range.windowMs);
   const span = temperatureSpan(readings);
   const inRange = timeInRangePercent(readings);
 
@@ -56,7 +56,11 @@ export function HistoryScreen() {
 
       <Card index={0}>
         <SectionLabel>{h.title}</SectionLabel>
-        {readings.length >= 2 ? <LineChart readings={readings} /> : <Text style={styles.empty}>{h.empty}</Text>}
+        {chartableCount(readings) >= 2 ? (
+          <LineChart readings={readings} startMs={startMs} endMs={endMs} animationKey={range.key} />
+        ) : (
+          <Text style={styles.empty}>{h.empty}</Text>
+        )}
       </Card>
 
       <Card index={1} style={styles.statsCard}>

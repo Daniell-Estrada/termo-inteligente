@@ -25,11 +25,13 @@ import {
   getDatabase,
   limitToLast,
   onValue,
+  orderByChild,
   orderByKey,
   push,
   query,
   ref,
   serverTimestamp,
+  startAt,
   type Database,
 } from 'firebase/database';
 
@@ -60,8 +62,8 @@ export class FirebaseThermoRepository implements ThermoRepository {
         this.session = { uid: user.uid, name: profile.success ? profile.data.name : (user.email ?? user.uid) };
         listener(this.session);
       } catch {
-        this.session = null;
-        listener(null);
+        this.session = { uid: user.uid, name: user.email ?? user.uid };
+        listener(this.session);
       }
     });
   }
@@ -95,8 +97,8 @@ export class FirebaseThermoRepository implements ThermoRepository {
     );
   }
 
-  watchHistory(limit: number, listener: (readings: WithId<Reading>[]) => void): Unsubscribe {
-    const latest = query(ref(this.database, PATHS.history), orderByKey(), limitToLast(limit));
+  watchHistory(sinceMs: number, listener: (readings: WithId<Reading>[]) => void): Unsubscribe {
+    const latest = query(ref(this.database, PATHS.history), orderByChild('ts'), startAt(sinceMs));
     return this.whileSignedIn(() =>
       onValue(latest, (snapshot) => listener(parseCollection(readingSchema, snapshot.val()))),
     );

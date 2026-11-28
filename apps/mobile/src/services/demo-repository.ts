@@ -1,4 +1,5 @@
 import {
+  DEMO_HISTORY_PERIOD_MS,
   demoEvents,
   demoHistory,
   demoReading,
@@ -67,11 +68,18 @@ export class DemoThermoRepository implements ThermoRepository {
     };
   }
 
-  watchHistory(limit: number, listener: (readings: WithId<Reading>[]) => void): Unsubscribe {
-    const emit = () => listener(demoHistory(this.clock(), this.profile, limit, this.startedAt));
+  watchHistory(sinceMs: number, listener: (readings: WithId<Reading>[]) => void): Unsubscribe {
+    const emit = () => {
+      const now = this.clock();
+      listener(demoHistory(now, this.profile, Math.max(0, now - sinceMs), this.startedAt));
+    };
     this.listeners.history.add(emit);
     emit();
-    return () => this.listeners.history.delete(emit);
+    const timer = setInterval(emit, DEMO_HISTORY_PERIOD_MS);
+    return () => {
+      clearInterval(timer);
+      this.listeners.history.delete(emit);
+    };
   }
 
   watchEvents(limit: number, listener: (events: WithId<ThermoEvent>[]) => void): Unsubscribe {

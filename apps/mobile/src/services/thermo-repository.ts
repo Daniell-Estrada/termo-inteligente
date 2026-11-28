@@ -15,7 +15,7 @@ export interface ThermoRepository {
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   watchCurrent(listener: (reading: Reading | null) => void): Unsubscribe;
-  watchHistory(limit: number, listener: (readings: WithId<Reading>[]) => void): Unsubscribe;
+  watchHistory(sinceMs: number, listener: (readings: WithId<Reading>[]) => void): Unsubscribe;
   watchEvents(limit: number, listener: (events: WithId<ThermoEvent>[]) => void): Unsubscribe;
   sendCommand(type: CommandType): Promise<void>;
 }

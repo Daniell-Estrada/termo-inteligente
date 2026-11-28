@@ -1,6 +1,7 @@
 export interface Point {
   x: number;
   y: number;
+  startsSegment?: boolean;
 }
 
 export function polar(center: Point, radius: number, angleDeg: number): Point {
@@ -20,7 +21,9 @@ export function clamp01(value: number): number {
 }
 
 export function linePath(points: readonly Point[]): string {
-  return points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
+  return points
+    .map((point, index) => `${index === 0 || point.startsSegment ? 'M' : 'L'} ${point.x} ${point.y}`)
+    .join(' ');
 }
 
 export function polylineLength(points: readonly Point[]): number {
@@ -28,7 +31,7 @@ export function polylineLength(points: readonly Point[]): number {
   for (let index = 1; index < points.length; index += 1) {
     const previous = points[index - 1];
     const current = points[index];
-    if (previous && current) length += Math.hypot(current.x - previous.x, current.y - previous.y);
+    if (previous && current && !current.startsSegment) length += Math.hypot(current.x - previous.x, current.y - previous.y);
   }
   return length;
 }

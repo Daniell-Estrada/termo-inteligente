@@ -1,4 +1,4 @@
-import type { Reading } from '@thermo/contract';
+import { isHistoryGap, type Reading } from '@thermo/contract';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -11,10 +11,28 @@ const HEIGHT = 200;
 const PADDING = { top: 12, right: 12, bottom: 22, left: 34 };
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-const timeLabel = (ts: number) =>
-  new Date(ts).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false });
+const LONG_RANGE_MS = 12 * 3_600_000;
 
-export function LineChart({ readings }: { readings: readonly Reading[] }) {
+const timeLabel = (ts: number, longRange: boolean) =>
+  new Date(ts).toLocaleString('es-CO', {
+    ...(longRange ? { weekday: 'short' as const } : {}),
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+export function chartableCount(readings: readonly Reading[]): number {
+  return readings.filter((reading) => reading.t_in !== null).length;
+}
+
+interface LineChartProps {
+  readings: readonly Reading[];
+  startMs: number;
+  endMs: number;
+  animationKey: string;
+}
+
+export function LineChart({ readings, startMs, endMs, animationKey }: LineChartProps) {
   const [width, setWidth] = useState(0);
   const draw = useSharedValue(0);
 
@@ -26,9 +44,16 @@ export function LineChart({ readings }: { readings: readonly Reading[] }) {
     const values = series.map((reading) => reading.t_in as number);
     const low = Math.min(...values, last.safe_min) - 1;
     const high = Math.max(...values, last.safe_max) + 1;
-    const x = linearScale([first.ts, last.ts], [PADDING.left, width - PADDING.right]);
+    const x = linearScale([startMs, endMs], [PADDING.left, width - PADDING.right]);
     const y = linearScale([low, high], [HEIGHT - PADDING.bottom, PADDING.top]);
-    const points: Point[] = series.map((reading) => ({ x: x(reading.ts), y: y(reading.t_in as number) }));
+    const points: Point[] = series.map((reading, index) => {
+      const previous = series[index - 1];
+      return {
+        x: x(reading.ts),
+        y: y(reading.t_in as number),
+        startsSegment: previous !== undefined && isHistoryGap(previous.ts, reading.ts),
+      };
+    });
     return {
       points,
       path: linePath(points),
@@ -37,15 +62,17 @@ export function LineChart({ readings }: { readings: readonly Reading[] }) {
       bandBottom: y(last.safe_min),
       safeMin: last.safe_min,
       safeMax: last.safe_max,
-      start: first.ts,
-      end: last.ts,
+      start: startMs,
+      end: endMs,
     };
-  }, [readings, width]);
+  }, [readings, width, startMs, endMs]);
 
+  const ready = chart !== null;
   useEffect(() => {
+    if (!ready) return;
     draw.set(0);
     draw.set(withTiming(1, { duration: 1_100, easing: Easing.out(Easing.cubic) }));
-  }, [chart?.path, draw]);
+  }, [animationKey, ready, draw]);
 
   const pathProps = useAnimatedProps(() => ({ strokeDashoffset: (chart?.length ?? 0) * (1 - draw.get()) }));
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
@@ -93,8 +120,8 @@ export function LineChart({ readings }: { readings: readonly Reading[] }) {
           <Text style={[styles.axis, { top: chart.bandTop - 7 }]}>{chart.safeMax}°</Text>
           <Text style={[styles.axis, { top: chart.bandBottom - 7 }]}>{chart.safeMin}°</Text>
           <View style={styles.timeRow}>
-            <Text style={styles.time}>{timeLabel(chart.start)}</Text>
-            <Text style={styles.time}>{timeLabel(chart.end)}</Text>
+            <Text style={styles.time}>{timeLabel(chart.start, chart.end - chart.start > LONG_RANGE_MS)}</Text>
+            <Text style={styles.time}>{timeLabel(chart.end, chart.end - chart.start > LONG_RANGE_MS)}</Text>
           </View>
         </>
       ) : null}

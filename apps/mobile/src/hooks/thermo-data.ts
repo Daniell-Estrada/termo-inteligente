@@ -1,5 +1,5 @@
 import type { Reading, ThermoEvent, WithId } from '@thermo/contract';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { Session } from '@/services/thermo-repository';
 
@@ -27,11 +27,34 @@ export function useCurrentReading(): Reading | null {
   return reading;
 }
 
-export function useHistory(limit: number): WithId<Reading>[] {
+const HISTORY_WINDOW_TICK_MS = 30_000;
+
+export interface HistoryWindow {
+  readings: WithId<Reading>[];
+  startMs: number;
+  endMs: number;
+}
+
+export function useHistory(windowMs: number): HistoryWindow {
   const repository = useRepository();
-  const [readings, setReadings] = useState<WithId<Reading>[]>([]);
-  useEffect(() => repository.watchHistory(limit, setReadings), [repository, limit]);
-  return readings;
+  const now = useNow(HISTORY_WINDOW_TICK_MS);
+  const [loaded, setLoaded] = useState<{ windowMs: number; readings: WithId<Reading>[] }>({
+    windowMs,
+    readings: [],
+  });
+  useEffect(
+    () => repository.watchHistory(Date.now() - windowMs, (readings) => setLoaded({ windowMs, readings })),
+    [repository, windowMs],
+  );
+  const startMs = now - windowMs;
+  const visible = useMemo(
+    () =>
+      loaded.windowMs === windowMs
+        ? loaded.readings.filter((reading) => reading.ts >= startMs).sort((a, b) => a.ts - b.ts)
+        : [],
+    [loaded, windowMs, startMs],
+  );
+  return { readings: visible, startMs, endMs: now };
 }
 
 export function useEvents(limit: number): WithId<ThermoEvent>[] {

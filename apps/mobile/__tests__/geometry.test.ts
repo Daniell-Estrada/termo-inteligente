@@ -1,4 +1,4 @@
-import { arcPath, clamp01, linearScale, polar, polylineLength } from '@/theme/geometry';
+import { arcPath, clamp01, linearScale, linePath, polar, polylineLength } from '@/theme/geometry';
 
 describe('geometry', () => {
   it('places zero degrees at the top of the circle', () => {
@@ -21,5 +21,16 @@ describe('geometry', () => {
 
   it('measures polyline length', () => {
     expect(polylineLength([{ x: 0, y: 0 }, { x: 3, y: 4 }, { x: 3, y: 10 }])).toBe(11);
+  });
+
+  it('breaks the line where a new segment starts', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 3, y: 4 },
+      { x: 50, y: 4, startsSegment: true },
+      { x: 53, y: 8 },
+    ];
+    expect(linePath(points)).toBe('M 0 0 L 3 4 M 50 4 L 53 8');
+    expect(polylineLength(points)).toBe(10);
   });
 });

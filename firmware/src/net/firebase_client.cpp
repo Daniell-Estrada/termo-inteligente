@@ -1,7 +1,5 @@
 #include "firebase_client.h"
 
-#include <HTTPClient.h>
-
 namespace net {
 
 namespace {
@@ -28,13 +26,13 @@ String FirebaseClient::urlFor(const char* path, const char* query) const {
 }
 
 bool FirebaseClient::send(const char* method, const char* path, const char* json, String* body, const char* query) {
-  HTTPClient http;
-  http.setTimeout(timeoutMs_);
-  if (!http.begin(client_, urlFor(path, query))) return false;
-  http.addHeader("Content-Type", "application/json");
-  const int status = http.sendRequest(method, reinterpret_cast<uint8_t*>(const_cast<char*>(json)), strlen(json));
-  if (status == HTTP_OK && body != nullptr) *body = http.getString();
-  http.end();
+  http_.setReuse(true);
+  http_.setTimeout(timeoutMs_);
+  if (!http_.begin(client_, urlFor(path, query))) return false;
+  http_.addHeader("Content-Type", "application/json");
+  const int status = http_.sendRequest(method, reinterpret_cast<uint8_t*>(const_cast<char*>(json)), strlen(json));
+  if (status == HTTP_OK && body != nullptr) *body = http_.getString();
+  http_.end();
   if (status != HTTP_OK) {
     log_.printf("firebase %s %s -> %d%s", method, path, status,
                 status == HTTP_UNAUTHORIZED ? " (check FIREBASE_SECRET and database rules)" : "");

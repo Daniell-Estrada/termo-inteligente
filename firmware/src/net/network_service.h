@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "command_sources.h"
 #include "firebase_client.h"
@@ -35,7 +36,8 @@ class NetworkService {
   void run();
   bool ensureWifi(uint32_t nowMs);
   void reportWifiScan();
-  void forwardEvents();
+  void forwardEvents(uint32_t nowMs);
+  bool takeNextEvent();
   void publishReadings(uint32_t nowMs);
   void pollSource(CommandSource& source, uint32_t& lastPollMs, uint32_t periodMs, uint32_t nowMs);
 
@@ -57,6 +59,8 @@ class NetworkService {
   uint32_t lastTelegramPollMs_ = 0;
   uint32_t lastAppPollMs_ = 0;
   uint32_t historySequence_ = 0;
+  std::optional<thermo::Event> pendingEvent_;
+  uint32_t lastEventAttemptMs_ = 0;
 };
 
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 
 #include <cstdint>
@@ -29,6 +30,7 @@ class FirebaseClient {
   uint16_t timeoutMs_;
   LogQueue& log_;
   WiFiClientSecure client_;
+  HTTPClient http_;
 };
 
 }

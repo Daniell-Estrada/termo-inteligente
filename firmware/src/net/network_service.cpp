@@ -9,6 +9,7 @@ namespace net {
 
 namespace {
 constexpr size_t COMMAND_BATCH = 4;
+constexpr uint32_t EVENT_RETRY_MS = 2000;
 }
 
 NetworkService::NetworkService(const WifiCredentials& wifi, const NetworkTiming& timing, SharedState& state,
@@ -53,7 +54,7 @@ void NetworkService::run() {
     const uint32_t now = millis();
     if (ensureWifi(now)) {
       telegram_.announceOnlineOnce();
-      forwardEvents();
+      forwardEvents(now);
       publishReadings(now);
       pollSource(telegram_, lastTelegramPollMs_, timing_.telegramPollPeriodMs, now);
       pollSource(appCommands_, lastAppPollMs_, timing_.appCommandPollPeriodMs, now);
@@ -82,8 +83,9 @@ bool NetworkService::ensureWifi(uint32_t nowMs) {
 }
 
 void NetworkService::reportWifiScan() {
-  scanReported_ = true;
   const int found = WiFi.scanNetworks();
+  if (found < 0) return;
+  scanReported_ = true;
   for (int i = 0; i < found; ++i) {
     if (WiFi.SSID(i) == wifi_.ssid) {
       log_.printf("wifi target visible: channel %ld, rssi %ld dBm, auth %d", static_cast<long>(WiFi.channel(i)),
@@ -96,18 +98,29 @@ void NetworkService::reportWifiScan() {
   WiFi.scanDelete();
 }
 
-void NetworkService::forwardEvents() {
+bool NetworkService::takeNextEvent() {
   thermo::Event event;
-  while (events_.tryReceive(event)) {
+  if (!events_.tryReceive(event)) return false;
+  pendingEvent_ = event;
+  char message[ui::TELEGRAM_MESSAGE_SIZE];
+  if (telegram_.enabled() && ui::telegramNotification(event, state_.load(), message, sizeof(message))) {
+    telegram_.notify(message);
+  }
+  return true;
+}
+
+void NetworkService::forwardEvents(uint32_t nowMs) {
+  if (pendingEvent_ && nowMs - lastEventAttemptMs_ < EVENT_RETRY_MS) return;
+  while (pendingEvent_ || takeNextEvent()) {
     if (firebase_.configured()) {
       char json[thermo::EVENT_JSON_SIZE];
-      thermo::serializeEvent(event, json, sizeof(json));
-      status_.setCloudOk(firebase_.post(thermo::paths::EVENTS, json));
+      thermo::serializeEvent(*pendingEvent_, json, sizeof(json));
+      lastEventAttemptMs_ = nowMs;
+      const bool delivered = firebase_.post(thermo::paths::EVENTS, json);
+      status_.setCloudOk(delivered);
+      if (!delivered) return;
     }
-    char message[ui::TELEGRAM_MESSAGE_SIZE];
-    if (telegram_.enabled() && ui::telegramNotification(event, state_.load(), message, sizeof(message))) {
-      telegram_.notify(message);
-    }
+    pendingEvent_.reset();
   }
 }
 

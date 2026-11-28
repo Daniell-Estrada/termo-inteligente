@@ -1,4 +1,4 @@
-import { PROFILE_RANGES, es, type Reading, type ThermoStatus } from '@thermo/contract';
+import { PROFILE_RANGES, es, readingProfile, type Reading, type ThermoStatus } from '@thermo/contract';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -36,7 +36,7 @@ export function TemperatureGauge({ reading, status }: { reading: Reading | null;
 
   const valueProps = useAnimatedProps(() => ({ strokeDashoffset: ARC_LENGTH * (1 - progress.get()) }));
   const tone = statusTone[status];
-  const profile = reading ? es.profileInfo[reading.profile] : null;
+  const profile = reading ? readingProfile(reading) : null;
 
   return (
     <View style={styles.wrapper} accessible accessibilityLabel={`${es.ui.status.inside} ${es.formatCelsius(value)}`}>
@@ -65,7 +65,7 @@ export function TemperatureGauge({ reading, status }: { reading: Reading | null;
           <Text style={styles.unit}>°C</Text>
         </View>
       </View>
-      {profile ? <Text style={styles.profile}>{`${profile.name} · ${profile.range}`}</Text> : null}
+      {profile ? <Text style={styles.profile}>{`${profile.name} · ${es.formatRange(profile.min, profile.max)}`}</Text> : null}
     </View>
   );
 }

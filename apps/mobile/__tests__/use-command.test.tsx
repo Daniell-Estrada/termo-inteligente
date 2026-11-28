@@ -23,6 +23,9 @@ function fakeRepository(initial: WithId<ThermoEvent>[] = [], emitOnSubscribe = f
       return () => undefined;
     },
     sendCommand: jest.fn(async () => undefined),
+    watchProfiles: () => () => undefined,
+    saveProfile: async () => undefined,
+    deleteProfile: async () => undefined,
   };
   return { repository, publish: (events: WithId<ThermoEvent>[]) => listener(events) };
 }
@@ -50,7 +53,7 @@ describe('useCommand', () => {
     const { repository, publish } = fakeRepository([], true);
     const { result } = await renderHook(() => useCommand(), { wrapper: wrapperFor(repository) });
     await act(() => result.current.send('UNLOCK'));
-    expect(repository.sendCommand).toHaveBeenCalledWith('UNLOCK');
+    expect(repository.sendCommand).toHaveBeenCalledWith('UNLOCK', undefined);
     expect(result.current.state.phase).toBe('waiting');
     await act(async () => publish([unlockEvent('new', Date.now())]));
     expect(result.current.state.phase).toBe('done');

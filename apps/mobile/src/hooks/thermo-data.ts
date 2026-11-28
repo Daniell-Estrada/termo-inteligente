@@ -1,4 +1,11 @@
-import type { Reading, ThermoEvent, WithId } from '@thermo/contract';
+import {
+  profileOptions,
+  type ProfileDefinition,
+  type ProfileOption,
+  type Reading,
+  type ThermoEvent,
+  type WithId,
+} from '@thermo/contract';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { Session } from '@/services/thermo-repository';
@@ -55,6 +62,19 @@ export function useHistory(windowMs: number): HistoryWindow {
     [loaded, windowMs, startMs],
   );
   return { readings: visible, startMs, endMs: now };
+}
+
+export function useProfiles(): { custom: WithId<ProfileDefinition>[]; options: ProfileOption[] } {
+  const repository = useRepository();
+  const [custom, setCustom] = useState<WithId<ProfileDefinition>[]>([]);
+  useEffect(() => repository.watchProfiles(setCustom), [repository]);
+  const options = useMemo(() => profileOptions(custom), [custom]);
+  return { custom, options };
+}
+
+export function useProfileNames(): Record<string, string> {
+  const { options } = useProfiles();
+  return useMemo(() => Object.fromEntries(options.map((option) => [option.id, option.name])), [options]);
 }
 
 export function useEvents(limit: number): WithId<ThermoEvent>[] {

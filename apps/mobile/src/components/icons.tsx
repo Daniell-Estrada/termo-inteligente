@@ -173,3 +173,65 @@ export const CheckIcon = memo(function CheckIcon({ size = 24, color }: IconProps
     </Svg>
   );
 });
+
+export const BellIcon = memo(function BellIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M 6 16 V 11 a 6 6 0 0 1 12 0 V 16 L 20 18 H 4 Z" stroke={color} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
+      <Path d="M 10 21 h 4" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+});
+
+export const LocateIcon = memo(function LocateIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={7} stroke={color} strokeWidth={1.8} fill="none" />
+      <Circle cx={12} cy={12} r={2.5} fill={color} />
+      <Path d="M 12 2 V 5 M 12 19 V 22 M 2 12 H 5 M 19 12 H 22" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
+  );
+});
+
+export const RulerIcon = memo(function RulerIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={3} y={8} width={18} height={8} rx={1.5} stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M 7 8 V 11 M 11 8 V 12 M 15 8 V 11 M 19 8 V 12" stroke={color} strokeWidth={1.6} strokeLinecap="round" />
+    </Svg>
+  );
+});
+
+export const ResetIcon = memo(function ResetIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M 4 12 a 8 8 0 1 0 2.4 -5.7" stroke={color} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+      <Path d="M 4 3.5 V 7.5 H 8" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </Svg>
+  );
+});
+
+export const PowerIcon = memo(function PowerIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M 7.5 6.5 a 7.5 7.5 0 1 0 9 0" stroke={color} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+      <Line x1={12} y1={3} x2={12} y2={12} stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
+  );
+});
+
+export const PlusIcon = memo(function PlusIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M 12 5 V 19 M 5 12 H 19" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+});
+
+export const PencilIcon = memo(function PencilIcon({ size = 24, color }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M 4 20 L 5 15.5 L 15.5 5 L 19 8.5 L 8.5 19 Z" stroke={color} strokeWidth={1.8} strokeLinejoin="round" fill="none" />
+    </Svg>
+  );
+});

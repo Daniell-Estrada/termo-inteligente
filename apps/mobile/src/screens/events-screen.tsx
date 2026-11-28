@@ -5,7 +5,7 @@ import Animated, { FadeInRight } from 'react-native-reanimated';
 
 import { EventRow } from '@/components/event-row';
 import { useScreenPadding } from '@/components/primitives';
-import { useEvents, useNow } from '@/hooks/thermo-data';
+import { useEvents, useNow, useProfileNames } from '@/hooks/thermo-data';
 import { palette, space, typography } from '@/theme/tokens';
 
 const EVENT_LIMIT = 60;
@@ -16,16 +16,17 @@ const keyOf = (event: WithId<ThermoEvent>) => event.id;
 export function EventsScreen() {
   const events = useEvents(EVENT_LIMIT);
   const now = useNow(15_000);
+  const profileNames = useProfileNames();
   const newestFirst = useMemo(() => [...events].reverse(), [events]);
   const padding = useScreenPadding();
 
   const renderItem = useCallback<ListRenderItem<WithId<ThermoEvent>>>(
     ({ item, index }) => (
       <Animated.View entering={FadeInRight.delay(Math.min(index, MAX_STAGGERED_ROWS) * ROW_STAGGER_MS)}>
-        <EventRow event={item} now={now} />
+        <EventRow event={item} now={now} profileNames={profileNames} />
       </Animated.View>
     ),
-    [now],
+    [now, profileNames],
   );
 
   return (

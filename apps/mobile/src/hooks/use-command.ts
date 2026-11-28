@@ -1,4 +1,9 @@
-import { COMMAND_CONFIRMATION_TIMEOUT_MS, confirmsCommand, type CommandType } from '@thermo/contract';
+import {
+  COMMAND_CONFIRMATION_TIMEOUT_MS,
+  confirmsCommand,
+  type CommandProfile,
+  type CommandType,
+} from '@thermo/contract';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useRepository } from './repository-context';
@@ -28,7 +33,7 @@ export function useCommand() {
   }, []);
 
   const send = useCallback(
-    async (command: CommandType) => {
+    async (command: CommandType, profile?: CommandProfile) => {
       cleanup.current();
       if (!mounted.current) return;
       setState({ phase: 'sending', command });
@@ -65,7 +70,7 @@ export function useCommand() {
           return;
         }
         const fresh = events.filter((event) => !knownIds.has(event.id));
-        if (sentAt !== null && fresh.some((event) => confirmsCommand(event, command, sentAt as number))) {
+        if (sentAt !== null && fresh.some((event) => confirmsCommand(event, command, sentAt as number, profile?.id))) {
           finish('done');
         }
         events.forEach((event) => knownIds.add(event.id));
@@ -73,7 +78,7 @@ export function useCommand() {
 
       try {
         sentAt = Date.now();
-        await repository.sendCommand(command);
+        await repository.sendCommand(command, profile);
       } catch {
         finish('failed');
         return;

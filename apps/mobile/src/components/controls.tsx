@@ -1,4 +1,4 @@
-import { es, type Profile } from '@thermo/contract';
+import { es, type ProfileOption } from '@thermo/contract';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -7,7 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import type { CommandPhase } from '@/hooks/use-command';
 import { motion, palette, radius, space, typography } from '@/theme/tokens';
 
-import { CheckIcon, WarningIcon } from './icons';
+import { CheckIcon, PencilIcon, WarningIcon } from './icons';
 
 const PRESS_SCALE = 0.97;
 
@@ -71,20 +71,26 @@ export function ActionButton({
   );
 }
 
-const PROFILES: readonly Profile[] = ['CONTROLLED_ROOM', 'COLD_CHAIN'];
+export interface SegmentOption<T extends string> {
+  value: T;
+  title: string;
+  subtitle?: string;
+}
 
-export function ProfileSelector({
+export function Segmented<T extends string>({
+  options,
   active,
   disabled,
   onSelect,
 }: {
-  active: Profile | null;
+  options: readonly SegmentOption<T>[];
+  active: T | null;
   disabled: boolean;
-  onSelect: (profile: Profile) => void;
+  onSelect: (value: T) => void;
 }) {
   const [segmentWidth, setSegmentWidth] = useState(0);
   const offset = useSharedValue(0);
-  const activeIndex = active ? PROFILES.indexOf(active) : -1;
+  const activeIndex = active ? options.findIndex((option) => option.value === active) : -1;
 
   useEffect(() => {
     offset.set(withTiming(Math.max(0, activeIndex) * segmentWidth, { duration: motion.base }));
@@ -92,33 +98,84 @@ export function ProfileSelector({
 
   const indicatorStyle = useAnimatedStyle(() => ({ transform: [{ translateX: offset.get() }] }));
   const onLayout = (event: LayoutChangeEvent) =>
-    setSegmentWidth((event.nativeEvent.layout.width - space.xs * 2) / PROFILES.length);
+    setSegmentWidth((event.nativeEvent.layout.width - space.xs * 2) / options.length);
 
   return (
-    <View style={styles.segmented} onLayout={onLayout} accessibilityRole="radiogroup">
+    <View style={[styles.segmented, disabled && styles.disabled]} onLayout={onLayout} accessibilityRole="radiogroup">
       {segmentWidth > 0 && activeIndex >= 0 ? (
         <Animated.View style={[styles.indicator, { width: segmentWidth }, indicatorStyle]} />
       ) : null}
-      {PROFILES.map((profile) => {
-        const info = es.profileInfo[profile];
-        const selected = profile === active;
+      {options.map((option) => {
+        const selected = option.value === active;
         return (
           <Pressable
-            key={profile}
+            key={option.value}
             style={styles.segment}
             disabled={disabled || selected}
             accessibilityRole="radio"
+            accessibilityLabel={option.title}
             accessibilityState={{ checked: selected, disabled }}
             onPress={() => {
               Haptics.selectionAsync();
-              onSelect(profile);
+              onSelect(option.value);
             }}>
-            <Text style={[styles.segmentTitle, selected && styles.segmentTitleActive]}>{info.name}</Text>
-            <Text style={styles.segmentRange}>{info.range}</Text>
+            <Text style={[styles.segmentTitle, selected && styles.segmentTitleActive]}>{option.title}</Text>
+            {option.subtitle ? <Text style={styles.segmentRange}>{option.subtitle}</Text> : null}
           </Pressable>
         );
       })}
     </View>
+  );
+}
+
+export function ProfileRow({
+  profile,
+  active,
+  disabled,
+  onPress,
+  onEdit,
+}: {
+  profile: ProfileOption;
+  active: boolean;
+  disabled: boolean;
+  onPress: () => void;
+  onEdit?: () => void;
+}) {
+  const c = es.ui.control;
+  const range = `${es.formatRange(profile.min, profile.max)}`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${profile.name}, ${range}`}
+      accessibilityState={{ selected: active, disabled }}
+      disabled={disabled}
+      onPress={() => {
+        Haptics.selectionAsync();
+        onPress();
+      }}
+      style={[styles.profileRow, active && styles.profileRowActive, disabled && styles.disabled]}>
+      <View style={styles.actionTexts}>
+        <Text style={[styles.profileName, active && styles.segmentTitleActive]} numberOfLines={1}>
+          {profile.name}
+        </Text>
+        <Text style={styles.segmentRange}>{range}</Text>
+      </View>
+      {active ? (
+        <Text style={[styles.badge, styles.badgeActive]}>{c.profileActive}</Text>
+      ) : profile.builtin ? (
+        <Text style={styles.badge}>{c.profileBuiltin}</Text>
+      ) : null}
+      {onEdit ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${c.editProfile} ${profile.name}`}
+          onPress={onEdit}
+          hitSlop={10}
+          style={styles.editButton}>
+          <PencilIcon size={18} color={palette.textMuted} />
+        </Pressable>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -168,4 +225,31 @@ const styles = StyleSheet.create({
   segmentTitle: { ...typography.body, color: palette.textMuted, fontWeight: '600' },
   segmentTitleActive: { color: palette.text },
   segmentRange: { ...typography.caption, color: palette.textFaint },
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingVertical: space.md,
+    paddingHorizontal: space.md,
+    borderRadius: radius.sm,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: 'transparent',
+    backgroundColor: palette.surfaceRaised,
+  },
+  profileRowActive: { backgroundColor: palette.violetSoft, borderColor: palette.violet },
+  profileName: { ...typography.body, color: palette.textMuted, fontWeight: '600' },
+  badge: {
+    ...typography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    color: palette.textFaint,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: palette.track,
+    overflow: 'hidden',
+  },
+  badgeActive: { color: palette.violet, backgroundColor: palette.background },
+  editButton: { padding: space.xs },
 });

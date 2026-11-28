@@ -1,4 +1,11 @@
-import type { CommandType, Reading, ThermoEvent, WithId } from '@thermo/contract';
+import type {
+  CommandProfile,
+  CommandType,
+  ProfileDefinition,
+  Reading,
+  ThermoEvent,
+  WithId,
+} from '@thermo/contract';
 
 export type Unsubscribe = () => void;
 
@@ -17,5 +24,8 @@ export interface ThermoRepository {
   watchCurrent(listener: (reading: Reading | null) => void): Unsubscribe;
   watchHistory(sinceMs: number, listener: (readings: WithId<Reading>[]) => void): Unsubscribe;
   watchEvents(limit: number, listener: (events: WithId<ThermoEvent>[]) => void): Unsubscribe;
-  sendCommand(type: CommandType): Promise<void>;
+  sendCommand(type: CommandType, profile?: CommandProfile): Promise<void>;
+  watchProfiles(listener: (profiles: WithId<ProfileDefinition>[]) => void): Unsubscribe;
+  saveProfile(id: string, profile: ProfileDefinition): Promise<void>;
+  deleteProfile(id: string): Promise<void>;
 }

@@ -33,6 +33,44 @@ describe('DemoThermoRepository', () => {
     expect((reading as Reading | null)?.profile).toBe('COLD_CHAIN');
   });
 
+  it('runs a custom profile and the new controls', () => {
+    const repository = new DemoThermoRepository(() => 1_000_000_000);
+    let reading: Reading | null = null;
+    let latest: WithId<ThermoEvent>[] = [];
+    repository.watchEvents(5, (events) => {
+      latest = events;
+    });
+    const stop = repository.watchCurrent((value) => {
+      reading = value;
+    });
+    repository.sendCommand('USE_PROFILE', { id: 'pins01', name: 'Insulina', min: 2, max: 12 });
+    repository.sendCommand('FAN_ON');
+    repository.sendCommand('SILENCE');
+    jest.advanceTimersByTime(DEMO_DEVICE_DELAY_MS);
+    stop();
+    const current = reading as Reading | null;
+    expect(current?.profile).toBe('pins01');
+    expect(current?.profile_name).toBe('Insulina');
+    expect(current?.safe_max).toBe(12);
+    expect(current?.fan_mode).toBe('ON');
+    expect(current?.fan_on).toBe(true);
+    expect(current?.silenced).toBe(true);
+    expect(latest.map((event) => event.detail)).toContain('pins01 App/Demo');
+  });
+
+  it('saves and deletes custom profiles', async () => {
+    const repository = new DemoThermoRepository(() => 1_000_000_000);
+    let names: string[] = [];
+    const stop = repository.watchProfiles((profiles) => {
+      names = profiles.map((profile) => profile.name);
+    });
+    await repository.saveProfile('pvac01', { name: 'Vacunas', min: 2, max: 8 });
+    expect(names).toContain('Vacunas');
+    await repository.deleteProfile('pvac01');
+    stop();
+    expect(names).not.toContain('Vacunas');
+  });
+
   it('unlocks for ten seconds after an unlock command', () => {
     let now = 1_000_000_000;
     const repository = new DemoThermoRepository(() => now);

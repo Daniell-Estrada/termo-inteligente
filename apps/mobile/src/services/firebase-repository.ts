@@ -10,11 +10,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   PATHS,
   parseCollection,
+  profileDefinitionSchema,
   readingSchema,
   thermoEventSchema,
   userPath,
   userSchema,
+  type CommandProfile,
   type CommandType,
+  type ProfileDefinition,
   type Reading,
   type ThermoEvent,
   type WithId,
@@ -30,6 +33,8 @@ import {
   push,
   query,
   ref,
+  remove,
+  set,
   serverTimestamp,
   startAt,
   type Database,
@@ -111,13 +116,37 @@ export class FirebaseThermoRepository implements ThermoRepository {
     );
   }
 
-  async sendCommand(type: CommandType): Promise<void> {
+  async sendCommand(type: CommandType, profile?: CommandProfile): Promise<void> {
     if (!this.session) throw new Error('not signed in');
     await push(ref(this.database, PATHS.commands), {
       type,
       uid: this.session.uid,
       by: this.session.name,
       ts: serverTimestamp(),
+      ...(profile ? { profile } : {}),
     });
+  }
+
+  watchProfiles(listener: (profiles: WithId<ProfileDefinition>[]) => void): Unsubscribe {
+    return this.whileSignedIn(() =>
+      onValue(ref(this.database, PATHS.profiles), (snapshot) =>
+        listener(parseCollection(profileDefinitionSchema, snapshot.val())),
+      ),
+    );
+  }
+
+  async saveProfile(id: string, profile: ProfileDefinition): Promise<void> {
+    if (!this.session) throw new Error('not signed in');
+    await set(ref(this.database, `${PATHS.profiles}/${id}`), {
+      name: profile.name.trim(),
+      min: profile.min,
+      max: profile.max,
+      by: this.session.name,
+      ts: serverTimestamp(),
+    });
+  }
+
+  async deleteProfile(id: string): Promise<void> {
+    await remove(ref(this.database, `${PATHS.profiles}/${id}`));
   }
 }

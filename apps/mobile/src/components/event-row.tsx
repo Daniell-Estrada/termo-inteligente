@@ -5,14 +5,20 @@ import { StyleSheet, Text, View } from 'react-native';
 import { palette, radius, space, typography } from '@/theme/tokens';
 
 import {
+  BellIcon,
   BellOffIcon,
   BoxIcon,
   CardIcon,
   CheckIcon,
   DoorIcon,
+  FanIcon,
+  LocateIcon,
   LockIcon,
   PhoneIcon,
+  PowerIcon,
   PulseIcon,
+  ResetIcon,
+  RulerIcon,
   SnowflakeIcon,
   ThermometerIcon,
   WarningIcon,
@@ -43,11 +49,25 @@ const VISUALS: Record<EventType, EventVisual> = {
   ITEM_ADDED: { Icon: BoxIcon, color: palette.ice },
   ITEM_REMOVED: { Icon: BoxIcon, color: palette.warn },
   PROFILE_CHANGED: { Icon: ThermometerIcon, color: palette.violet },
+  BUZZER_RESUMED: { Icon: BellIcon, color: palette.ok },
+  SENSORS_CALIBRATED: { Icon: RulerIcon, color: palette.violet },
+  FAN_MODE_CHANGED: { Icon: FanIcon, color: palette.ice },
+  LOCATE_STARTED: { Icon: LocateIcon, color: palette.ice },
+  STATS_RESET: { Icon: ResetIcon, color: palette.warn },
+  REBOOT_REQUESTED: { Icon: PowerIcon, color: palette.danger },
 };
 
-export const EventRow = memo(function EventRow({ event, now }: { event: ThermoEvent; now: number }) {
+export const EventRow = memo(function EventRow({
+  event,
+  now,
+  profileNames,
+}: {
+  event: ThermoEvent;
+  now: number;
+  profileNames: Readonly<Record<string, string>>;
+}) {
   const { Icon, color } = VISUALS[event.type];
-  const detail = es.describeEventDetail(event);
+  const detail = es.describeEventDetail(event, profileNames);
   return (
     <View style={styles.row} accessible accessibilityLabel={`${es.eventLabels[event.type]}. ${detail}`}>
       <View style={[styles.badge, { backgroundColor: `${color}22` }]}>

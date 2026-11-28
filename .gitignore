@@ -17,3 +17,5 @@ __pycache__/
 firebase-debug.log
 database-debug.log
 .DS_Store
+.firebase/
+*-debug.log

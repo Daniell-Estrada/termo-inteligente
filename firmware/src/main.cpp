@@ -120,8 +120,8 @@ void beginHardware() {
   lidSwitch.begin();
   ultrasonic.begin();
   fan.begin();
-  buzzer.begin();
   lockServo.begin();
+  buzzer.begin();
   ambientSensor.begin();
   insideProbe.begin();
   const uint8_t oledAddress = oled.begin();

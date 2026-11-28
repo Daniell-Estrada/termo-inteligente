@@ -6,8 +6,9 @@ namespace hw {
 
 namespace {
 constexpr int SERVO_PERIOD_HZ = 50;
-constexpr uint32_t PASSIVE_BUZZER_BASE_HZ = 2000;
-constexpr uint8_t PASSIVE_BUZZER_RESOLUTION_BITS = 10;
+constexpr uint32_t BUZZER_BASE_HZ = 2000;
+constexpr uint8_t BUZZER_RESOLUTION_BITS = 10;
+constexpr uint8_t BUZZER_LEDC_CHANNEL = 6;
 constexpr uint32_t BLOCKING_STEP_MS = 20;
 }
 
@@ -102,8 +103,8 @@ void Buzzer::begin() {
     pinMode(pin_, OUTPUT);
     digitalWrite(pin_, LOW);
   } else {
-    pwm_.attachPin(pin_, PASSIVE_BUZZER_BASE_HZ, PASSIVE_BUZZER_RESOLUTION_BITS);
-    pwm_.writeScaled(0.0);
+    ledcAttachChannel(pin_, BUZZER_BASE_HZ, BUZZER_RESOLUTION_BITS, BUZZER_LEDC_CHANNEL);
+    ledcWrite(pin_, 0);
   }
   play(0);
 }
@@ -114,9 +115,9 @@ void Buzzer::play(uint16_t toneHz) {
   if (active_) {
     digitalWrite(pin_, toneHz > 0 ? HIGH : LOW);
   } else if (toneHz == 0) {
-    pwm_.writeScaled(0.0);
+    ledcWrite(pin_, 0);
   } else {
-    pwm_.writeTone(toneHz);
+    ledcWriteTone(pin_, toneHz);
   }
 }
 

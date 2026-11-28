@@ -13,6 +13,14 @@ void LockStateMachine::unlock(const char* user, uint32_t nowMs) {
   unlockedAtMs_ = nowMs;
 }
 
+bool LockStateMachine::lockBy(const char* user) {
+  if (!unlocked_) return false;
+  unlocked_ = false;
+  copyText(lastUser_, sizeof(lastUser_), user);
+  events_.publish(makeEvent(EventType::Locked, user));
+  return true;
+}
+
 void LockStateMachine::lock() {
   if (!unlocked_) return;
   unlocked_ = false;

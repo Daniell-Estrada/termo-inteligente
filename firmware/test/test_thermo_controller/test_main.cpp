@@ -137,6 +137,24 @@ void test_capacity_high_event() {
   TEST_ASSERT_TRUE(sink.contains(EventType::CapacityHigh, "96%"));
 }
 
+void test_second_card_read_closes_the_door() {
+  RecordingSink sink;
+  ThermoController controller(settings, authorizer, sink);
+  controller.onCard("D4459509", 0);
+  controller.update(true, 100);
+  controller.update(true, 300);
+  TEST_ASSERT_FALSE(controller.state().locked);
+  controller.onCard("D4459509", 3000);
+  controller.update(true, 3100);
+  TEST_ASSERT_TRUE(controller.state().locked);
+  TEST_ASSERT_TRUE(sink.contains(EventType::Locked, "Daniel"));
+  TEST_ASSERT_EQUAL(AlarmReason::Ok, controller.state().alarmReason);
+  controller.update(false, 3500);
+  controller.update(false, 3700);
+  TEST_ASSERT_EQUAL(1, sink.count(EventType::Locked));
+  TEST_ASSERT_EQUAL(1, sink.count(EventType::DoorClosed));
+}
+
 static void openAndClose(ThermoController& controller, uint32_t openAtMs, uint32_t closeAtMs) {
   controller.update(true, openAtMs);
   controller.update(true, openAtMs + 100);
@@ -215,6 +233,7 @@ int main() {
   RUN_TEST(test_missing_inside_reading_raises_sensor_fault);
   RUN_TEST(test_distance_ignored_with_open_lid);
   RUN_TEST(test_capacity_high_event);
+  RUN_TEST(test_second_card_read_closes_the_door);
   RUN_TEST(test_item_removed_is_attributed_to_card_holder);
   RUN_TEST(test_item_added_after_forced_opening_has_unknown_user);
   RUN_TEST(test_small_occupancy_change_is_ignored);

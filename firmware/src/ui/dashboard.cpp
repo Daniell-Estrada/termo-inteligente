@@ -79,6 +79,9 @@ void Dashboard::publish(const thermo::Event& event) {
     case EventType::ItemAdded:
       showOverlay(Overlay::ItemAdded, event.detail);
       break;
+    case EventType::Locked:
+      if (event.detail[0] != '\0') showOverlay(Overlay::LockedBy, event.detail);
+      break;
     default:
       break;
   }
@@ -205,6 +208,22 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
       g.fillRect(28, y, 8, 6, ON);
       printAt(56, 18, 2, removed ? s::ITEM_REMOVED_TITLE : s::ITEM_ADDED_TITLE);
       printAt(56, 40, 1, overlayDetail_);
+      break;
+    }
+    case Overlay::LockedBy: {
+      const int16_t drop = static_cast<int16_t>(8 * (1.0f - progress));
+      g.fillRoundRect(48, 26, 32, 22, 4, ON);
+      g.drawCircleHelper(64, 26 - drop, 11, 1 | 2, ON);
+      g.drawCircleHelper(64, 26 - drop, 10, 1 | 2, ON);
+      g.drawFastVLine(53, 26 - drop, drop + 1, ON);
+      g.drawFastVLine(54, 26 - drop, drop + 1, ON);
+      g.drawFastVLine(74, 26 - drop, drop + 1, ON);
+      g.drawFastVLine(75, 26 - drop, drop + 1, ON);
+      g.fillCircle(64, 35, 3, OFF);
+      g.fillRect(63, 35, 3, 7, OFF);
+      std::snprintf(line, sizeof(line), s::LOCKED_BY_FORMAT, overlayDetail_);
+      printCentered(0, 1, s::LOCKED_BY_TITLE);
+      printCentered(54, 1, line);
       break;
     }
     case Overlay::None:

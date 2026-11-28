@@ -30,7 +30,7 @@ constexpr bool LID_OPEN_WHEN_HIGH = true;
 
 constexpr uint16_t SERVO_MIN_US = 500;
 constexpr uint16_t SERVO_MAX_US = 2500;
-constexpr uint16_t SERVO_LOCKED_US = 2144;
+constexpr uint16_t SERVO_LOCKED_US = 2167;
 constexpr uint16_t SERVO_UNLOCKED_US = 500;
 constexpr uint32_t SERVO_TRAVEL_MS = 300;
 constexpr uint32_t SERVO_RELEASE_DELAY_MS = 50;

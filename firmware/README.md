@@ -43,7 +43,7 @@ Antes de compilar, copie `include/secrets.example.h` como `include/secrets.h` y 
 | OLED SSD1306 0,96" | SDA / SCL | GPIO 21 / GPIO 22 | 3,3 V, dirección 0x3C, I2C a 400 kHz |
 | Buzzer | + / − | GPIO 25 / GND | Se maneja con tonos PWM |
 | Ventilador | por transistor | GPIO 26 | Diodo 1N4007 en paralelo |
-| Servo SG90 | señal | GPIO 18 | Adaptador de 5–6 V; GND común. 0° = abierta, 148° = cerrada |
+| Servo SG90 | señal | GPIO 18 | Adaptador de 5–6 V; GND común. 0° = abierta, 150° = cerrada |
 
 ## Qué hace cada componente
 
@@ -63,7 +63,7 @@ Antes de compilar, copie `include/secrets.example.h` como `include/secrets.h` y 
 - **DS18B20:** además de controlar, calcula tendencia, mínima, máxima, % del tiempo en rango, MKT y el tiempo estimado para salir de rango (o para entrar durante el pre-enfriamiento).
 - **DHT11:** compensación del ventilador cuando hace calor afuera, y punto de rocío.
 - **HC-SR04 + RC522:** al cerrar la tapa compara la ocupación con la de antes de abrir. Si cambió 10 % o más, registra quién retiró o ingresó medicamento.
-- **Servo:** movimiento suave sin bloquear el programa. Queda sujeto con la puerta cerrada. Hace un pequeño "no" (hacia el tope, sin destrabar) cuando la tarjeta es denegada.
+- **Servo:** movimiento suave sin bloquear el programa. Queda sujeto con la puerta cerrada (150°). Hace un pequeño "no" (hacia el tope, sin destrabar) cuando la tarjeta es denegada.
 - **Ventilador:** control con histéresis de 4 a 6 °C. Un pulso de prueba al arrancar.
 
 ## Consola serie (115200)

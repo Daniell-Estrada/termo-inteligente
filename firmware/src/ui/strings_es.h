@@ -88,6 +88,8 @@ constexpr const char* SAFE_RANGE_HINT = "2 - 8 C alcanzado";
 constexpr const char* ITEM_REMOVED_TITLE = "Retiro";
 constexpr const char* ITEM_ADDED_TITLE = "Ingreso";
 constexpr const char* SILENCED_TITLE = "Silencio 5 min";
+constexpr const char* LOCKED_BY_TITLE = "Cerrado";
+constexpr const char* LOCKED_BY_FORMAT = "por %s";
 }
 
 namespace alarm {

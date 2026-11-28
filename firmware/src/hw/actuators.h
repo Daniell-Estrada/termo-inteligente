@@ -67,7 +67,6 @@ class Buzzer {
  private:
   uint8_t pin_;
   bool active_;
-  ESP32PWM pwm_;
   int32_t currentHz_ = -1;
 };
 

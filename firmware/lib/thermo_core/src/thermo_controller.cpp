@@ -74,6 +74,7 @@ void ThermoController::onCard(const char* uid, uint32_t nowMs) {
   lastCardAtMs_ = nowMs;
   if (repeated) return;
   if (const char* holder = authorizer_.holderOf(uid)) {
+    if (lock_.lockBy(holder)) return;
     lock_.unlock(holder, nowMs);
     events_.publish(makeEvent(EventType::AccessGranted, holder));
     return;

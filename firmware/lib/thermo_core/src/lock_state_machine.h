@@ -13,6 +13,7 @@ class LockStateMachine {
   LockStateMachine(const AccessSettings& settings, EventSink& events);
 
   void unlock(const char* user, uint32_t nowMs);
+  bool lockBy(const char* user);
   void updateLid(bool lidOpen, uint32_t nowMs);
   void assumeLid(bool lidOpen, uint32_t nowMs);
 

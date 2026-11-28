@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 
 export interface IconProps {
   size?: number;
@@ -24,6 +24,25 @@ export const SnowflakeIcon = memo(function SnowflakeIcon({ size = 24, color, str
           transform={`rotate(${angle})`}
         />
       ))}
+    </Svg>
+  );
+});
+
+export const CapsuleMark = memo(function CapsuleMark({
+  size = 24,
+  warm,
+  cold,
+}: {
+  size?: number;
+  warm: string;
+  cold: string;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <G rotation={-45} origin="12, 12">
+        <Path d="M 12 7.5 H 7.5 a 4.5 4.5 0 0 0 0 9 H 12 Z" fill={warm} />
+        <Path d="M 12 7.5 H 16.5 a 4.5 4.5 0 0 1 0 9 H 12 Z" fill={cold} />
+      </G>
     </Svg>
   );
 });

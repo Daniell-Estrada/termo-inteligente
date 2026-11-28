@@ -37,6 +37,16 @@ export const COMMAND_TYPES = ['UNLOCK', 'SILENCE', 'USE_COLD_CHAIN', 'USE_CONTRO
 
 export const PROFILES = ['COLD_CHAIN', 'CONTROLLED_ROOM'] as const;
 
+export const PROFILE_RANGES = {
+  COLD_CHAIN: { min: 2, max: 8 },
+  CONTROLLED_ROOM: { min: 15, max: 25 },
+} as const satisfies Record<(typeof PROFILES)[number], { min: number; max: number }>;
+
+export const PROFILE_COMMAND = {
+  COLD_CHAIN: 'USE_COLD_CHAIN',
+  CONTROLLED_ROOM: 'USE_CONTROLLED_ROOM',
+} as const satisfies Record<(typeof PROFILES)[number], (typeof COMMAND_TYPES)[number]>;
+
 export type AlarmReason = (typeof ALARM_REASONS)[number];
 export type EventType = (typeof EVENT_TYPES)[number];
 export type CommandType = (typeof COMMAND_TYPES)[number];

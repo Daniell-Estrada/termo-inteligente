@@ -2,7 +2,7 @@ import type { z } from 'zod';
 
 import type { CommandType, Reading, ThermoEvent, WithId } from './schema';
 
-export const OFFLINE_AFTER_MS = 15_000;
+export const OFFLINE_AFTER_MS = 30_000;
 export const COMMAND_CONFIRMATION_TIMEOUT_MS = 15_000;
 export const CLOCK_SKEW_TOLERANCE_MS = 5_000;
 
@@ -69,12 +69,12 @@ export function temperatureSpan(readings: readonly Reading[]): TemperatureSpan |
 }
 
 export function missingSequenceCount(readings: readonly Reading[]): number {
-  const sequences = [...new Set(readings.map((reading) => reading.seq))].sort((a, b) => a - b);
+  const ordered = [...readings].sort((a, b) => a.ts - b.ts);
   let missing = 0;
-  for (let index = 1; index < sequences.length; index += 1) {
-    const previous = sequences[index - 1];
-    const current = sequences[index];
-    if (previous !== undefined && current !== undefined && current > previous) missing += current - previous - 1;
+  for (let index = 1; index < ordered.length; index += 1) {
+    const previous = ordered[index - 1];
+    const current = ordered[index];
+    if (previous && current && current.seq > previous.seq) missing += current.seq - previous.seq - 1;
   }
   return missing;
 }

@@ -53,7 +53,7 @@ describe('firmware fixtures', () => {
 
   it('keeps a Spanish label for every alarm reason and event type', () => {
     const sensorFault = readingSchema.parse(storedByFirebase(fixture('reading_sensor_fault.json')));
-    expect(es.alarmLabels[sensorFault.alarm_reason]).toBe('Falla de la sonda');
+    expect(es.alarmLabels[sensorFault.alarm_reason]).toBe('Falla de la sonda interior');
   });
 });
 
@@ -90,7 +90,8 @@ describe('status', () => {
   it('detects offline, alarm and out of range', () => {
     const now = 1_000_000;
     expect(thermoStatus(null, now)).toBe('unknown');
-    expect(isOffline(reading({ ts: now - 16_000 }), now)).toBe(true);
+    expect(isOffline(reading({ ts: now - 31_000 }), now)).toBe(true);
+    expect(isOffline(reading({ ts: now - 20_000 }), now)).toBe(false);
     expect(thermoStatus(reading({ ts: now, alarm: true }), now)).toBe('alarm');
     expect(thermoStatus(reading({ ts: now, t_in: 9 }), now)).toBe('out_of_range');
     expect(thermoStatus(reading({ ts: now, t_in: 5 }), now)).toBe('ok');
@@ -110,6 +111,17 @@ describe('history metrics', () => {
   it('counts missing sequence numbers for the IoT loss test', () => {
     const series = [1, 2, 5, 6].map((seq) => reading({ seq }));
     expect(missingSequenceCount(series)).toBe(2);
+  });
+
+  it('does not count a reboot as lost readings', () => {
+    const series = [
+      reading({ ts: 1_000, seq: 498 }),
+      reading({ ts: 2_000, seq: 499 }),
+      reading({ ts: 3_000, seq: 1 }),
+      reading({ ts: 4_000, seq: 2 }),
+      reading({ ts: 5_000, seq: 4 }),
+    ];
+    expect(missingSequenceCount(series)).toBe(1);
   });
 
   it('parses Firebase collections in key order and skips invalid entries', () => {

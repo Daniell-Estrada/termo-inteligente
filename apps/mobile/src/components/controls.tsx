@@ -11,7 +11,7 @@ import { CheckIcon, WarningIcon } from './icons';
 
 const PRESS_SCALE = 0.97;
 
-const PHASE_TEXT: Partial<Record<CommandPhase, string>> = {
+export const PHASE_TEXT: Partial<Record<CommandPhase, string>> = {
   sending: es.ui.control.sending,
   waiting: es.ui.control.waiting,
   done: es.ui.control.done,

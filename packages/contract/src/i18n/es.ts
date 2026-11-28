@@ -3,11 +3,11 @@ import type { ThermoStatus } from '../logic';
 
 export const alarmLabels: Record<AlarmReason, string> = {
   OK: 'Sin alarmas',
-  SENSOR_FAULT: 'Falla de la sonda',
+  SENSOR_FAULT: 'Falla de la sonda interior',
   TEMP_HIGH: 'Temperatura alta',
   TEMP_LOW: 'Temperatura baja',
-  DOOR_FORCED: 'Puerta forzada',
-  DOOR_OPEN_TOO_LONG: 'Puerta abierta demasiado tiempo',
+  DOOR_FORCED: 'Tapa forzada',
+  DOOR_OPEN_TOO_LONG: 'Tapa abierta demasiado tiempo',
   AMBIENT_HOT: 'Calor exterior extremo',
 };
 
@@ -51,7 +51,7 @@ export const commandLabels: Record<CommandType, string> = {
   UNLOCK: 'Abrir cerradura',
   SILENCE: 'Silenciar buzzer',
   USE_COLD_CHAIN: 'Usar perfil refrigerado',
-  USE_CONTROLLED_ROOM: 'Usar perfil ambiente',
+  USE_CONTROLLED_ROOM: 'Usar perfil ambiente controlado',
 };
 
 export const statusLabels: Record<ThermoStatus, string> = {

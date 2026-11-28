@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { SnowflakeIcon } from '@/components/icons';
+import { CapsuleMark } from '@/components/icons';
 import { useRepository } from '@/hooks/repository-context';
 import { palette, radius, space, typography } from '@/theme/tokens';
 
@@ -32,7 +32,7 @@ export function LoginScreen() {
     <KeyboardAvoidingView behavior="padding" style={styles.container}>
       <Animated.View entering={FadeInDown.duration(500)} style={styles.form}>
         <View style={styles.brand}>
-          <SnowflakeIcon size={56} color={palette.ice} strokeWidth={1.6} />
+          <CapsuleMark size={64} warm={palette.text} cold={palette.ice} />
           <Text style={styles.title}>{es.ui.appName}</Text>
           <Text style={styles.subtitle}>{l.title}</Text>
         </View>

@@ -224,7 +224,7 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
     case Overlay::Profile: {
       icons::thermometer(g, 14, 14, 44, progress, 0.3f, 0.7f);
       printAt(36, 16, 2, s::PROFILE_TITLE);
-      printAt(36, 40, 1, profileLabel(profileShown_));
+      printCentered(48, 1, profileLabel(profileShown_));
       break;
     }
     case Overlay::None:

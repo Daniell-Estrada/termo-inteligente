@@ -54,7 +54,7 @@ Todas las claves, rutas y códigos están en inglés. Los textos que ve el usuar
 | `safe_min`, `safe_max` | decimal | °C | Límites del rango seguro del perfil activo |
 | `uptime` | entero | s | Tiempo desde el último reinicio del ESP32 |
 
-El termo está **fuera de línea** si el `ts` de `/thermo/current` tiene más de 15 s de antigüedad.
+El termo está **fuera de línea** si el `ts` de `/thermo/current` tiene más de 30 s de antigüedad.
 
 Ejemplo (generado por las pruebas del firmware):
 

@@ -1,7 +1,7 @@
-import { es, isOffline, type CommandType, type Profile } from '@thermo/contract';
+import { PROFILE_COMMAND, es, isOffline, type CommandType } from '@thermo/contract';
 import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 
-import { ActionButton, ProfileSelector } from '@/components/controls';
+import { ActionButton, PHASE_TEXT, ProfileSelector } from '@/components/controls';
 import { BellOffIcon, LockIcon } from '@/components/icons';
 import { Card, Screen, SectionLabel } from '@/components/primitives';
 import { useRepository } from '@/hooks/repository-context';
@@ -11,10 +11,11 @@ import { palette, space, typography } from '@/theme/tokens';
 
 const c = es.ui.control;
 
-const PROFILE_COMMAND: Record<Profile, CommandType> = {
-  COLD_CHAIN: 'USE_COLD_CHAIN',
-  CONTROLLED_ROOM: 'USE_CONTROLLED_ROOM',
-};
+const PROFILE_COMMANDS: readonly CommandType[] = Object.values(PROFILE_COMMAND);
+
+function isProfileCommand(command: CommandType | null): boolean {
+  return command !== null && PROFILE_COMMANDS.includes(command);
+}
 
 function confirm(message: string, onConfirm: () => void) {
   Alert.alert(c.confirmTitle, message, [
@@ -63,8 +64,8 @@ export function ControlScreen() {
           onSelect={(profile) => confirm(c.confirmProfile, () => send(PROFILE_COMMAND[profile]))}
         />
         {reading ? <Text style={styles.profileHint}>{es.profileInfo[reading.profile].description}</Text> : null}
-        {state.command === 'USE_COLD_CHAIN' || state.command === 'USE_CONTROLLED_ROOM' ? (
-          <Text style={styles.profileHint}>{state.phase === 'failed' ? c.failed : c.waiting}</Text>
+        {isProfileCommand(state.command) && PHASE_TEXT[state.phase] ? (
+          <Text style={styles.profileHint}>{PHASE_TEXT[state.phase]}</Text>
         ) : null}
       </Card>
 

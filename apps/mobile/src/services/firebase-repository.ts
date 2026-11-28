@@ -54,10 +54,15 @@ export class FirebaseThermoRepository implements ThermoRepository {
         listener(null);
         return;
       }
-      const snapshot = await get(ref(this.database, userPath(user.uid)));
-      const profile = userSchema.safeParse(snapshot.val());
-      this.session = { uid: user.uid, name: profile.success ? profile.data.name : (user.email ?? user.uid) };
-      listener(this.session);
+      try {
+        const snapshot = await get(ref(this.database, userPath(user.uid)));
+        const profile = userSchema.safeParse(snapshot.val());
+        this.session = { uid: user.uid, name: profile.success ? profile.data.name : (user.email ?? user.uid) };
+        listener(this.session);
+      } catch {
+        this.session = null;
+        listener(null);
+      }
     });
   }
 

@@ -1,15 +1,15 @@
 import type { Profile, Reading, ThermoEvent, WithId } from './schema';
-import { SCHEMA_VERSION } from './schema';
+import { PROFILE_RANGES, SCHEMA_VERSION } from './schema';
 
-const BANDS: Record<Profile, { min: number; max: number; center: number; fanOn: number }> = {
-  COLD_CHAIN: { min: 2, max: 8, center: 5.2, fanOn: 6 },
-  CONTROLLED_ROOM: { min: 15, max: 25, center: 21.4, fanOn: 22 },
+const DEMO_SHAPE: Record<Profile, { center: number; fanOn: number }> = {
+  COLD_CHAIN: { center: 5.2, fanOn: 6 },
+  CONTROLLED_ROOM: { center: 21.4, fanOn: 22 },
 };
 
 export const DEMO_HISTORY_PERIOD_MS = 30_000;
 
 export function demoReading(nowMs: number, profile: Profile, sequence: number, startedAtMs: number): Reading {
-  const band = BANDS[profile];
+  const band = { ...PROFILE_RANGES[profile], ...DEMO_SHAPE[profile] };
   const minutes = nowMs / 60_000;
   const inside = band.center + 1.1 * Math.sin(minutes / 9) + 0.25 * Math.sin(minutes * 1.7);
   const outside = 26 + 2.5 * Math.sin(minutes / 40);

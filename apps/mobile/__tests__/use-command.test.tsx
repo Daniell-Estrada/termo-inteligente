@@ -6,8 +6,10 @@ import { RepositoryProvider } from '@/hooks/repository-context';
 import { useCommand } from '@/hooks/use-command';
 import type { ThermoRepository } from '@/services/thermo-repository';
 
-function fakeRepository() {
-  let emit: (events: WithId<ThermoEvent>[]) => void = () => undefined;
+type EventListener = (events: WithId<ThermoEvent>[]) => void;
+
+function fakeRepository(initial: WithId<ThermoEvent>[] = [], emitOnSubscribe = false) {
+  let listener: EventListener = () => undefined;
   const repository: ThermoRepository = {
     mode: 'demo',
     watchSession: () => () => undefined,
@@ -15,46 +17,77 @@ function fakeRepository() {
     signOut: async () => undefined,
     watchCurrent: () => () => undefined,
     watchHistory: () => () => undefined,
-    watchEvents: (_limit, listener) => {
-      emit = listener;
+    watchEvents: (_limit, next) => {
+      listener = next;
+      if (emitOnSubscribe) next(initial);
       return () => undefined;
     },
     sendCommand: jest.fn(async () => undefined),
   };
-  return { repository, publish: (events: WithId<ThermoEvent>[]) => emit(events) };
+  return { repository, publish: (events: WithId<ThermoEvent>[]) => listener(events) };
 }
 
-const wrapperFor =
-  (repository: ThermoRepository) =>
-  ({ children }: PropsWithChildren) => <RepositoryProvider repository={repository}>{children}</RepositoryProvider>;
+function wrapperFor(repository: ThermoRepository) {
+  function Wrapper({ children }: PropsWithChildren) {
+    return <RepositoryProvider repository={repository}>{children}</RepositoryProvider>;
+  }
+  return Wrapper;
+}
+
+const unlockEvent = (id: string, ts: number): WithId<ThermoEvent> => ({
+  id,
+  v: 3,
+  ts,
+  type: 'REMOTE_UNLOCK',
+  detail: 'App/Daniel',
+});
 
 describe('useCommand', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('waits for the confirming event published by the thermo', async () => {
-    const { repository, publish } = fakeRepository();
+  it('waits for a new confirming event published by the thermo', async () => {
+    const { repository, publish } = fakeRepository([], true);
     const { result } = await renderHook(() => useCommand(), { wrapper: wrapperFor(repository) });
     await act(() => result.current.send('UNLOCK'));
     expect(repository.sendCommand).toHaveBeenCalledWith('UNLOCK');
     expect(result.current.state.phase).toBe('waiting');
-    await act(async () => publish([{ id: 'e1', v: 3, ts: Date.now(), type: 'REMOTE_UNLOCK', detail: 'App/Daniel' }]));
+    await act(async () => publish([unlockEvent('new', Date.now())]));
     expect(result.current.state.phase).toBe('done');
   });
 
   it('fails when the thermo does not answer in time', async () => {
-    const { repository } = fakeRepository();
+    const { repository } = fakeRepository([], true);
     const { result } = await renderHook(() => useCommand(), { wrapper: wrapperFor(repository) });
     await act(() => result.current.send('SILENCE'));
     await act(async () => jest.advanceTimersByTime(COMMAND_CONFIRMATION_TIMEOUT_MS));
     expect(result.current.state.phase).toBe('failed');
   });
 
-  it('ignores older events of the same type', async () => {
-    const { repository, publish } = fakeRepository();
+  it('does not confirm with an event that already existed before sending', async () => {
+    const { repository } = fakeRepository([unlockEvent('old', Date.now())], true);
     const { result } = await renderHook(() => useCommand(), { wrapper: wrapperFor(repository) });
     await act(() => result.current.send('UNLOCK'));
-    await act(async () => publish([{ id: 'old', v: 3, ts: Date.now() - 60_000, type: 'REMOTE_UNLOCK', detail: 'Telegram' }]));
     expect(result.current.state.phase).toBe('waiting');
+    await act(async () => jest.advanceTimersByTime(COMMAND_CONFIRMATION_TIMEOUT_MS));
+    expect(result.current.state.phase).toBe('failed');
+  });
+
+  it('does not report a failure after a success when the timeout would still fire', async () => {
+    const { repository, publish } = fakeRepository([], true);
+    const { result } = await renderHook(() => useCommand(), { wrapper: wrapperFor(repository) });
+    await act(() => result.current.send('UNLOCK'));
+    await act(async () => publish([unlockEvent('new', Date.now())]));
+    expect(result.current.state.phase).toBe('done');
+    await act(async () => jest.advanceTimersByTime(COMMAND_CONFIRMATION_TIMEOUT_MS));
+    expect(result.current.state.phase).not.toBe('failed');
+  });
+
+  it('fails right away when the command cannot be sent', async () => {
+    const { repository } = fakeRepository([], true);
+    (repository.sendCommand as jest.Mock).mockRejectedValueOnce(new Error('denied'));
+    const { result } = await renderHook(() => useCommand(), { wrapper: wrapperFor(repository) });
+    await act(() => result.current.send('SILENCE'));
+    expect(result.current.state.phase).toBe('failed');
   });
 });

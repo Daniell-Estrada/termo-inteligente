@@ -10,6 +10,9 @@ namespace net {
 namespace {
 constexpr size_t COMMAND_BATCH = 4;
 constexpr uint32_t EVENT_RETRY_MS = 2000;
+constexpr uint32_t HEALTH_LOG_PERIOD_MS = 30000;
+constexpr uint32_t CONNECTION_RESET_AFTER_FAILURES = 3;
+constexpr uint32_t FORCED_RECONNECT_AFTER_MS = 180000;
 }
 
 NetworkService::NetworkService(const WifiCredentials& wifi, const NetworkTiming& timing, SharedState& state,
@@ -40,6 +43,8 @@ void NetworkService::taskEntry(void* self) { static_cast<NetworkService*>(self)-
 
 void NetworkService::run() {
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
+  WiFi.setAutoReconnect(true);
   WiFi.onEvent(
       [this](arduino_event_id_t, arduino_event_info_t info) {
         log_.printf("wifi disconnected, reason %u", info.wifi_sta_disconnected.reason);
@@ -52,7 +57,9 @@ void NetworkService::run() {
   if (!firebase_.configured()) log_.printf("firebase disabled: FIREBASE_URL is empty");
   for (;;) {
     const uint32_t now = millis();
+    reportHealth(now);
     if (ensureWifi(now)) {
+      recoverIfStalled(now);
       telegram_.announceOnlineOnce();
       forwardEvents(now);
       publishReadings(now);
@@ -80,6 +87,32 @@ bool NetworkService::ensureWifi(uint32_t nowMs) {
     WiFi.begin(wifi_.ssid, wifi_.password);
   }
   return false;
+}
+
+void NetworkService::reportHealth(uint32_t nowMs) {
+  if (nowMs - lastHealthMs_ < HEALTH_LOG_PERIOD_MS) return;
+  lastHealthMs_ = nowMs;
+  log_.printf("net rssi %d heap free %u min %u, firebase failures %u, last ok %lu s ago", WiFi.RSSI(),
+              static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMinFreeHeap()),
+              static_cast<unsigned>(firebase_.consecutiveFailures()),
+              static_cast<unsigned long>((nowMs - firebase_.lastSuccessMs()) / 1000));
+}
+
+void NetworkService::recoverIfStalled(uint32_t nowMs) {
+  if (!firebase_.configured()) return;
+  if (firebase_.consecutiveFailures() >= CONNECTION_RESET_AFTER_FAILURES) {
+    log_.printf("firebase: resetting the HTTPS connection");
+    firebase_.resetConnection();
+  }
+  const bool stalled = nowMs - firebase_.lastSuccessMs() > FORCED_RECONNECT_AFTER_MS;
+  if (stalled && nowMs - lastForcedReconnectMs_ > FORCED_RECONNECT_AFTER_MS) {
+    lastForcedReconnectMs_ = nowMs;
+    log_.printf("firebase: no success for %lu s, reconnecting Wi-Fi",
+                static_cast<unsigned long>((nowMs - firebase_.lastSuccessMs()) / 1000));
+    firebase_.resetConnection();
+    WiFi.disconnect();
+    WiFi.begin(wifi_.ssid, wifi_.password);
+  }
 }
 
 void NetworkService::reportWifiScan() {

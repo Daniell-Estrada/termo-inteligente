@@ -37,7 +37,18 @@ bool FirebaseClient::send(const char* method, const char* path, const char* json
     log_.printf("firebase %s %s -> %d%s", method, path, status,
                 status == HTTP_UNAUTHORIZED ? " (check FIREBASE_SECRET and database rules)" : "");
   }
+  if (status == HTTP_OK) {
+    consecutiveFailures_ = 0;
+    lastSuccessMs_ = millis();
+  } else {
+    ++consecutiveFailures_;
+  }
   return status == HTTP_OK;
+}
+
+void FirebaseClient::resetConnection() {
+  http_.end();
+  client_.stop();
 }
 
 bool FirebaseClient::put(const char* path, const char* json) { return send("PUT", path, json, nullptr); }

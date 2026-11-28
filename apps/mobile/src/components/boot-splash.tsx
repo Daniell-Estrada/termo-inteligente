@@ -15,7 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { palette, space, typography } from '@/theme/tokens';
 
-import { SnowflakeIcon } from './icons';
+import { CapsuleMark } from './icons';
 
 const RING_SIZE = 168;
 const RING_STROKE = 3;
@@ -96,7 +96,7 @@ export function BootSplash({ onFinish }: { onFinish: () => void }) {
           />
         </Svg>
         <Animated.View style={flakeStyle}>
-          <SnowflakeIcon size={92} color={palette.text} strokeWidth={1.6} />
+          <CapsuleMark size={104} warm={palette.text} cold={palette.ice} />
         </Animated.View>
       </View>
       <Animated.Text style={[styles.wordmark, wordsStyle]}>{es.ui.appName}</Animated.Text>

@@ -36,6 +36,8 @@ class NetworkService {
   void run();
   bool ensureWifi(uint32_t nowMs);
   void reportWifiScan();
+  void reportHealth(uint32_t nowMs);
+  void recoverIfStalled(uint32_t nowMs);
   void forwardEvents(uint32_t nowMs);
   bool takeNextEvent();
   void publishReadings(uint32_t nowMs);
@@ -61,6 +63,8 @@ class NetworkService {
   uint32_t historySequence_ = 0;
   std::optional<thermo::Event> pendingEvent_;
   uint32_t lastEventAttemptMs_ = 0;
+  uint32_t lastHealthMs_ = 0;
+  uint32_t lastForcedReconnectMs_ = 0;
 };
 
 }

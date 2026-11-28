@@ -12,7 +12,7 @@ COMMANDS = [
     ("abrir", "Abre la cerradura por 10 s"),
     ("silenciar", "Calla el buzzer por 5 min"),
     ("perfil_2_8", "Perfil refrigerado, de 2 a 8 °C"),
-    ("perfil_15_25", "Perfil ambiente, de 15 a 25 °C"),
+    ("perfil_15_25", "Perfil ambiente controlado, de 15 a 25 °C"),
     ("ayuda", "Lista de comandos"),
 ]
 DESCRIPTION = (

@@ -1,4 +1,4 @@
-import { es, type Reading, type ThermoStatus } from '@thermo/contract';
+import { PROFILE_RANGES, es, type Reading, type ThermoStatus } from '@thermo/contract';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -20,8 +20,9 @@ const MARGIN_C = 6;
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export function TemperatureGauge({ reading, status }: { reading: Reading | null; status: ThermoStatus }) {
-  const safeMin = reading?.safe_min ?? 2;
-  const safeMax = reading?.safe_max ?? 8;
+  const fallback = PROFILE_RANGES.CONTROLLED_ROOM;
+  const safeMin = reading?.safe_min ?? fallback.min;
+  const safeMax = reading?.safe_max ?? fallback.max;
   const toFraction = linearScale([safeMin - MARGIN_C, safeMax + MARGIN_C], [0, 1]);
   const toDeg = (celsius: number) => START_DEG + clamp01(toFraction(celsius)) * SWEEP_DEG;
   const value = reading?.t_in ?? null;

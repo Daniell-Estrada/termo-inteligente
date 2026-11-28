@@ -2,6 +2,7 @@ import {
   demoEvents,
   demoHistory,
   demoReading,
+  PROFILE_COMMAND,
   SCHEMA_VERSION,
   type CommandType,
   type Profile,
@@ -18,10 +19,9 @@ const DEMO_UNLOCK_MS = 10_000;
 const DEMO_SOURCE = 'App/Demo';
 const DEMO_SESSION: Session = { uid: 'demo', name: 'Demo' };
 
-const PROFILE_OF: Partial<Record<CommandType, Profile>> = {
-  USE_COLD_CHAIN: 'COLD_CHAIN',
-  USE_CONTROLLED_ROOM: 'CONTROLLED_ROOM',
-};
+const PROFILE_OF = Object.fromEntries(
+  Object.entries(PROFILE_COMMAND).map(([profile, command]) => [command, profile as Profile]),
+) as Partial<Record<CommandType, Profile>>;
 
 const EVENT_OF: Record<CommandType, ThermoEvent['type']> = {
   UNLOCK: 'REMOTE_UNLOCK',

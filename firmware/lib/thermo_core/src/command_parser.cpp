@@ -25,7 +25,15 @@ size_t parsePendingCommands(const char* json, PendingCommand* output, size_t cap
     const std::optional<CommandType> type = parseCommandType(body["type"].as<const char*>());
     const char* by = body["by"].as<const char*>();
     if (!type || by == nullptr || *by == '\0') continue;
-    pending.command = makeCommand(*type, by);
+    if (*type != CommandType::UseProfile) {
+      pending.command = makeCommand(*type, by);
+      continue;
+    }
+    JsonObjectConst spec = body["profile"].as<JsonObjectConst>();
+    if (spec.isNull() || !spec["min"].is<float>() || !spec["max"].is<float>()) continue;
+    const std::optional<Profile> profile = makeProfile(spec["id"].as<const char*>(), spec["name"].as<const char*>(),
+                                                       spec["min"].as<float>(), spec["max"].as<float>());
+    if (profile) pending.command = makeProfileCommand(*profile, by);
   }
   return count;
 }

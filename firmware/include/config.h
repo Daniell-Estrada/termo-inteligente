@@ -59,6 +59,9 @@ constexpr uint32_t DISPLAY_PAGE_MS = 4000;
 constexpr uint32_t BOOT_FAN_PULSE_MS = 600;
 constexpr uint32_t SHARED_STATE_PERIOD_MS = 500;
 constexpr uint32_t CONTROL_LOOP_DELAY_MS = 20;
+constexpr uint32_t REBOOT_DELAY_MS = 4000;
+constexpr uint32_t REBOOT_FLUSH_GRACE_MS = 500;
+constexpr uint32_t REBOOT_MAX_WAIT_MS = 20000;
 
 constexpr uint32_t FIREBASE_CURRENT_PERIOD_MS = 5000;
 constexpr uint32_t FIREBASE_HISTORY_PERIOD_MS = 30000;

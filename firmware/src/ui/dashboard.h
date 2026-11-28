@@ -34,10 +34,24 @@ class Dashboard : public thermo::EventSink {
   void render(const thermo::ThermoState& state, const net::NetworkSnapshot& network, uint32_t nowMs);
 
  private:
-  enum class Overlay { None, AccessGranted, AccessDenied, RemoteUnlock, Silenced, SafeRange, ItemRemoved, ItemAdded, LockedBy, Profile };
+  enum class Overlay {
+    None,
+    AccessGranted,
+    AccessDenied,
+    RemoteUnlock,
+    Silenced,
+    SafeRange,
+    ItemRemoved,
+    ItemAdded,
+    LockedBy,
+    Profile,
+    Notice,
+  };
 
   void showOverlay(Overlay overlay, const char* detail);
   void drawOverlay(uint32_t elapsedMs);
+  void showNotice(const char* title, const char* line);
+  void drawLocate(uint32_t nowMs);
   void startItemOverlay(const thermo::ThermoState& state);
   void drawItemOverlay(float progress);
   void drawAlarm(const thermo::ThermoState& state, uint32_t nowMs);
@@ -65,7 +79,9 @@ class Dashboard : public thermo::EventSink {
   ItemChange item_{};
   ItemChange pendingItem_{};
   Overlay pendingItemOverlay_ = Overlay::None;
-  thermo::TemperatureProfile profileShown_ = thermo::TemperatureProfile::ControlledRoom;
+  thermo::Profile profileShown_ = thermo::builtinProfile(thermo::TemperatureProfile::ControlledRoom);
+  char noticeTitle_[thermo::EVENT_DETAIL_SIZE] = "";
+  char noticeLine_[thermo::EVENT_DETAIL_SIZE] = "";
 };
 
 }

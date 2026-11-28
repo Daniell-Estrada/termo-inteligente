@@ -16,6 +16,7 @@ class OccupancyEstimator {
       : settings_(settings), compartment_(compartment) {}
 
   void update(float distanceCm);
+  void refresh();
   void resetFilter();
   std::optional<int> percent() const { return percent_; }
   std::optional<float> distanceCm() const { return distanceCm_; }

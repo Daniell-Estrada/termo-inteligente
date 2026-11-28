@@ -40,19 +40,21 @@ struct ThermoState {
   char lastUser[COMMAND_SOURCE_SIZE];
   uint32_t uptimeS;
   TemperatureSummary temperature;
-  TemperatureProfile profile;
+  Profile profile;
+  FanMode fanMode;
+  bool locating;
   float safeMinC;
   float safeMaxC;
 };
 
 class ThermoController {
  public:
-  ThermoController(ThermoSettings& settings, TemperatureProfile profile, const CardAuthorizer& authorizer,
+  ThermoController(ThermoSettings& settings, const Profile& profile, const CardAuthorizer& authorizer,
                    EventSink& events);
 
   void start(bool lidOpenRaw, uint32_t nowMs);
-  void useProfile(TemperatureProfile profile, const char* source, uint32_t nowMs);
-  void restoreProfile(TemperatureProfile profile);
+  void useProfile(const Profile& profile, const char* source, uint32_t nowMs);
+  void restoreProfile(const Profile& profile);
   void onInsideTemperature(std::optional<float> insideC, uint32_t nowMs);
   void onAmbient(std::optional<float> temperatureC, std::optional<float> humidityPct);
   void onDistance(Compartment compartment, std::optional<float> distanceCm, uint32_t nowMs);
@@ -68,6 +70,8 @@ class ThermoController {
   void trackLidTransitions(uint32_t nowMs);
   void reportItemChange(Compartment compartment, int previousPct, int currentPct);
   int overallOccupancyPct() const;
+  void setFanMode(FanMode mode, const char* source, uint32_t nowMs);
+  void calibrate(const char* source);
 
   struct CompartmentTracker {
     OccupancyEstimator estimator;
@@ -76,10 +80,15 @@ class ThermoController {
     std::optional<int> stablePct;
   };
   CompartmentTracker& tracker(Compartment compartment);
+  void formatCalibration(const CompartmentTracker& compartment, bool updated, char* buffer, size_t capacity) const;
+  bool calibrateCompartment(CompartmentTracker& compartment, CompartmentGeometry& geometry);
   uint16_t soundAt(uint32_t nowMs) const;
 
   ThermoSettings& settings_;
-  TemperatureProfile profile_;
+  Profile profile_;
+  FanMode fanMode_ = FanMode::Auto;
+  uint32_t fanModeAtMs_ = 0;
+  std::optional<uint32_t> locateStartedAtMs_;
   const CardAuthorizer& authorizer_;
   EventSink& events_;
   HysteresisController fan_;

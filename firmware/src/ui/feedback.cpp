@@ -33,6 +33,10 @@ const thermo::Melody* melodyFor(thermo::EventType type) {
       return &melodies::ITEM_ADDED;
     case EventType::BuzzerSilenced:
       return &melodies::SILENCED;
+    case EventType::SensorsCalibrated:
+    case EventType::StatsReset:
+    case EventType::BuzzerResumed:
+      return &melodies::SAFE_RANGE;
     default:
       return nullptr;
   }

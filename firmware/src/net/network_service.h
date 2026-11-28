@@ -40,6 +40,7 @@ class NetworkService {
   void recoverIfStalled(uint32_t nowMs);
   void forwardEvents(uint32_t nowMs);
   bool takeNextEvent();
+  thermo::ThermoState stateFor(const thermo::Event& event);
   void publishReadings(uint32_t nowMs);
   void pollSource(CommandSource& source, uint32_t& lastPollMs, uint32_t periodMs, uint32_t nowMs);
 

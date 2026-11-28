@@ -29,9 +29,13 @@ float OccupancyEstimator::median(float distanceCm) {
 }
 
 void OccupancyEstimator::update(float distanceCm) {
-  const float filtered = median(distanceCm);
-  distanceCm_ = filtered;
-  percent_ = toPercent(filtered, geometry().emptyDistanceCm - settings_.noiseMarginCm, geometry().fullDistanceCm);
+  distanceCm_ = median(distanceCm);
+  refresh();
+}
+
+void OccupancyEstimator::refresh() {
+  if (!distanceCm_) return;
+  percent_ = toPercent(*distanceCm_, geometry().emptyDistanceCm - settings_.noiseMarginCm, geometry().fullDistanceCm);
 }
 
 CapacityChange CapacityMonitor::update(int percent) {

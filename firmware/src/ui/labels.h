@@ -57,11 +57,6 @@ inline const char* alarmSentenceFromCode(const char* code) {
   return code;
 }
 
-inline const char* profileLabel(thermo::TemperatureProfile profile) {
-  return profile == thermo::TemperatureProfile::ColdChain ? es::oled::PROFILE_COLD_CHAIN
-                                                           : es::oled::PROFILE_CONTROLLED_ROOM;
-}
-
 inline const char* profileTelegramLabel(thermo::TemperatureProfile profile) {
   return profile == thermo::TemperatureProfile::ColdChain ? es::telegram::PROFILE_COLD_CHAIN
                                                            : es::telegram::PROFILE_CONTROLLED_ROOM;

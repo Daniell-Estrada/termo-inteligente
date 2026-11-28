@@ -35,6 +35,7 @@ class MelodyPlayer {
 };
 
 uint16_t alarmPatternHz(AlarmReason reason, uint32_t nowMs);
+uint16_t locatePatternHz(uint32_t elapsedMs);
 uint16_t doorReminderHz(uint32_t lidOpenForMs, uint32_t remindAfterMs, uint32_t remindEveryMs);
 
 }

@@ -19,6 +19,7 @@ class RtosQueue {
   explicit RtosQueue(size_t length) : handle_(xQueueCreate(length, sizeof(T))) {}
   bool trySend(const T& item) { return xQueueSend(handle_, &item, 0) == pdTRUE; }
   bool tryReceive(T& item) { return xQueueReceive(handle_, &item, 0) == pdTRUE; }
+  size_t waiting() const { return uxQueueMessagesWaiting(handle_); }
 
  private:
   QueueHandle_t handle_;
@@ -90,6 +91,8 @@ class NetworkStatus {
     rssiDbm_ = rssiDbm;
   }
   void setCloudOk(bool ok) { cloudOk_ = ok; }
+  void setEventInFlight(bool inFlight) { eventInFlight_ = inFlight; }
+  bool eventInFlight() const { return eventInFlight_; }
 
   NetworkSnapshot snapshot() const {
     return NetworkSnapshot{wifiConfigured_, wifiConnected_, rssiDbm_, cloudConfigured_, cloudOk_, telegramEnabled_};
@@ -102,6 +105,7 @@ class NetworkStatus {
   std::atomic<bool> cloudConfigured_{false};
   std::atomic<bool> cloudOk_{false};
   std::atomic<bool> telegramEnabled_{false};
+  std::atomic<bool> eventInFlight_{false};
 };
 
 using EventQueue = RtosQueue<thermo::Event>;

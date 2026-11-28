@@ -2,6 +2,8 @@
 
 #include <WiFi.h>
 
+#include <cstring>
+
 #include "json_serializer.h"
 #include "ui/telegram_messages.h"
 
@@ -10,6 +12,8 @@ namespace net {
 namespace {
 constexpr size_t COMMAND_BATCH = 4;
 constexpr uint32_t EVENT_RETRY_MS = 2000;
+constexpr uint32_t STATE_SYNC_MAX_WAIT_MS = 1500;
+constexpr uint32_t STATE_SYNC_POLL_MS = 100;
 constexpr const char* NTP_PRIMARY = "pool.ntp.org";
 constexpr const char* NTP_SECONDARY = "time.google.com";
 constexpr uint32_t HEALTH_LOG_PERIOD_MS = 30000;
@@ -139,12 +143,25 @@ void NetworkService::reportWifiScan() {
   WiFi.scanDelete();
 }
 
+thermo::ThermoState NetworkService::stateFor(const thermo::Event& event) {
+  thermo::ThermoState state = state_.load();
+  if (event.type != thermo::EventType::ProfileChanged) return state;
+  const size_t idLength = std::strcspn(event.detail, " ");
+  for (uint32_t waited = 0; waited < STATE_SYNC_MAX_WAIT_MS; waited += STATE_SYNC_POLL_MS) {
+    if (std::strlen(state.profile.id) == idLength && std::strncmp(state.profile.id, event.detail, idLength) == 0) break;
+    vTaskDelay(pdMS_TO_TICKS(STATE_SYNC_POLL_MS));
+    state = state_.load();
+  }
+  return state;
+}
+
 bool NetworkService::takeNextEvent() {
   thermo::Event event;
   if (!events_.tryReceive(event)) return false;
   pendingEvent_ = event;
+  status_.setEventInFlight(true);
   char message[ui::TELEGRAM_MESSAGE_SIZE];
-  if (telegram_.enabled() && ui::telegramNotification(event, state_.load(), message, sizeof(message))) {
+  if (telegram_.enabled() && ui::telegramNotification(event, stateFor(event), message, sizeof(message))) {
     telegram_.notify(message);
   }
   return true;
@@ -162,6 +179,7 @@ void NetworkService::forwardEvents(uint32_t nowMs) {
       if (!delivered) return;
     }
     pendingEvent_.reset();
+    status_.setEventInFlight(false);
   }
 }
 

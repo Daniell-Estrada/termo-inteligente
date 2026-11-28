@@ -16,6 +16,34 @@ namespace {
 constexpr const char* APP_SOURCE_FORMAT = "App/%s";
 constexpr const char* PENDING_COMMANDS_QUERY = "orderBy=%22%24key%22&limitToFirst=4";
 
+struct TelegramCommand {
+  const char* text;
+  thermo::CommandType type;
+  const char* reply;
+};
+
+const TelegramCommand* findCommand(const String& text) {
+  namespace t = ui::es::telegram;
+  static const TelegramCommand COMMANDS[] = {
+      {t::COMMAND_UNLOCK, thermo::CommandType::Unlock, t::UNLOCK_REPLY},
+      {t::COMMAND_SILENCE, thermo::CommandType::Silence, t::SILENCE_REPLY},
+      {t::COMMAND_LOCK, thermo::CommandType::Lock, t::LOCK_REPLY},
+      {t::COMMAND_UNSILENCE, thermo::CommandType::Unsilence, t::UNSILENCE_REPLY},
+      {t::COMMAND_CALIBRATE, thermo::CommandType::Calibrate, t::CALIBRATE_REPLY},
+      {t::COMMAND_FAN_AUTO, thermo::CommandType::FanAuto, t::FAN_AUTO_REPLY},
+      {t::COMMAND_FAN_ON, thermo::CommandType::FanOn, t::FAN_ON_REPLY},
+      {t::COMMAND_FAN_OFF, thermo::CommandType::FanOff, t::FAN_OFF_REPLY},
+      {t::COMMAND_LOCATE, thermo::CommandType::Locate, t::LOCATE_REPLY},
+      {t::COMMAND_SELF_TEST, thermo::CommandType::RunSelfTest, t::SELF_TEST_REPLY},
+      {t::COMMAND_REBOOT, thermo::CommandType::Reboot, t::REBOOT_REPLY},
+      {t::COMMAND_RESET_STATS, thermo::CommandType::ResetStats, t::RESET_STATS_REPLY},
+  };
+  for (const TelegramCommand& command : COMMANDS) {
+    if (text == command.text) return &command;
+  }
+  return nullptr;
+}
+
 String withoutBotSuffix(String text) {
   text.trim();
   const int mention = text.indexOf('@');
@@ -56,8 +84,9 @@ bool TelegramChannel::handle(const telegramMessage& message, thermo::Command& co
   const std::optional<uint64_t> sentAtMs =
       message.date.length() > 0 ? std::optional<uint64_t>(strtoull(message.date.c_str(), nullptr, 10) * 1000ULL)
                                 : std::nullopt;
-  const bool changesState = text == t::COMMAND_UNLOCK || text == t::COMMAND_SILENCE ||
-                            text == t::COMMAND_COLD_CHAIN || text == t::COMMAND_CONTROLLED_ROOM;
+  const TelegramCommand* simple = findCommand(text);
+  const bool changesState =
+      simple != nullptr || text == t::COMMAND_COLD_CHAIN || text == t::COMMAND_CONTROLLED_ROOM;
   if (changesState && !thermo::isFreshCommand(sentAtMs, epochNowMs(), config::COMMAND_MAX_AGE_MS)) {
     bot_.sendMessage(chatId_, t::STALE_COMMAND_REPLY, "");
     log_.printf("telegram: stale command %s ignored", text.c_str());
@@ -69,14 +98,9 @@ bool TelegramChannel::handle(const telegramMessage& message, thermo::Command& co
     bot_.sendMessage(chatId_, status, "");
     return false;
   }
-  if (text == t::COMMAND_UNLOCK) {
-    command = thermo::makeCommand(thermo::CommandType::Unlock, t::SOURCE_NAME);
-    bot_.sendMessage(chatId_, t::UNLOCK_REPLY, "");
-    return true;
-  }
-  if (text == t::COMMAND_SILENCE) {
-    command = thermo::makeCommand(thermo::CommandType::Silence, t::SOURCE_NAME);
-    bot_.sendMessage(chatId_, t::SILENCE_REPLY, "");
+  if (simple != nullptr) {
+    command = thermo::makeCommand(simple->type, t::SOURCE_NAME);
+    bot_.sendMessage(chatId_, simple->reply, "");
     return true;
   }
   const std::optional<thermo::TemperatureProfile> profile =
@@ -137,7 +161,9 @@ size_t AppCommandChannel::poll(thermo::Command* output, size_t capacity) {
     if (count >= capacity) continue;
     char source[thermo::COMMAND_SOURCE_SIZE];
     std::snprintf(source, sizeof(source), APP_SOURCE_FORMAT, pending[i].command->source);
-    output[count++] = thermo::makeCommand(pending[i].command->type, source);
+    thermo::Command command = *pending[i].command;
+    thermo::copyText(command.source, sizeof(command.source), source);
+    output[count++] = command;
   }
   return count;
 }

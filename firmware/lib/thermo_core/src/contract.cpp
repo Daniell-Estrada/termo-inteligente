@@ -64,6 +64,18 @@ const char* eventTypeCode(EventType type) {
       return "SELF_TEST";
     case EventType::ProfileChanged:
       return "PROFILE_CHANGED";
+    case EventType::BuzzerResumed:
+      return "BUZZER_RESUMED";
+    case EventType::SensorsCalibrated:
+      return "SENSORS_CALIBRATED";
+    case EventType::FanModeChanged:
+      return "FAN_MODE_CHANGED";
+    case EventType::LocateStarted:
+      return "LOCATE_STARTED";
+    case EventType::StatsReset:
+      return "STATS_RESET";
+    case EventType::RebootRequested:
+      return "REBOOT_REQUESTED";
   }
   return "SYSTEM_STARTED";
 }
@@ -79,6 +91,17 @@ constexpr CommandCode COMMAND_CODES[] = {
     {CommandType::Silence, "SILENCE"},
     {CommandType::UseColdChain, "USE_COLD_CHAIN"},
     {CommandType::UseControlledRoom, "USE_CONTROLLED_ROOM"},
+    {CommandType::UseProfile, "USE_PROFILE"},
+    {CommandType::Lock, "LOCK"},
+    {CommandType::Unsilence, "UNSILENCE"},
+    {CommandType::Calibrate, "CALIBRATE"},
+    {CommandType::FanAuto, "FAN_AUTO"},
+    {CommandType::FanOn, "FAN_ON"},
+    {CommandType::FanOff, "FAN_OFF"},
+    {CommandType::Locate, "LOCATE"},
+    {CommandType::RunSelfTest, "SELF_TEST"},
+    {CommandType::Reboot, "REBOOT"},
+    {CommandType::ResetStats, "RESET_STATS"},
 };
 }
 
@@ -104,9 +127,27 @@ Event makeEvent(EventType type, const char* detail) {
 }
 
 Command makeCommand(CommandType type, const char* source) {
-  Command command{type, {}};
+  Command command{type, {}, {}};
   copyText(command.source, sizeof(command.source), source);
   return command;
+}
+
+Command makeProfileCommand(const Profile& profile, const char* source) {
+  Command command = makeCommand(CommandType::UseProfile, source);
+  command.profile = profile;
+  return command;
+}
+
+const char* fanModeCode(FanMode mode) {
+  switch (mode) {
+    case FanMode::On:
+      return "ON";
+    case FanMode::Off:
+      return "OFF";
+    case FanMode::Auto:
+      break;
+  }
+  return "AUTO";
 }
 
 }

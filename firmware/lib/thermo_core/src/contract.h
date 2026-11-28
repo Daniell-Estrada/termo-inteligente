@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <optional>
 
+#include "profiles.h"
+
 namespace thermo {
 
 constexpr int SCHEMA_VERSION = 3;
@@ -44,6 +46,12 @@ enum class EventType : uint8_t {
   ItemRemoved,
   SelfTest,
   ProfileChanged,
+  BuzzerResumed,
+  SensorsCalibrated,
+  FanModeChanged,
+  LocateStarted,
+  StatsReset,
+  RebootRequested,
 };
 
 enum class CommandType : uint8_t {
@@ -51,7 +59,20 @@ enum class CommandType : uint8_t {
   Silence,
   UseColdChain,
   UseControlledRoom,
+  UseProfile,
+  Lock,
+  Unsilence,
+  Calibrate,
+  FanAuto,
+  FanOn,
+  FanOff,
+  Locate,
+  RunSelfTest,
+  Reboot,
+  ResetStats,
 };
+
+enum class FanMode : uint8_t { Auto, On, Off };
 
 constexpr size_t EVENT_DETAIL_SIZE = 32;
 constexpr size_t COMMAND_SOURCE_SIZE = 24;
@@ -64,14 +85,17 @@ struct Event {
 struct Command {
   CommandType type;
   char source[COMMAND_SOURCE_SIZE];
+  Profile profile;
 };
 
 const char* alarmReasonCode(AlarmReason reason);
 const char* eventTypeCode(EventType type);
 const char* commandTypeCode(CommandType type);
+const char* fanModeCode(FanMode mode);
 std::optional<CommandType> parseCommandType(const char* code);
 
 Event makeEvent(EventType type, const char* detail = "");
 Command makeCommand(CommandType type, const char* source);
+Command makeProfileCommand(const Profile& profile, const char* source);
 
 }

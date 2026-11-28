@@ -24,6 +24,7 @@ class AlarmManager {
 
   AlarmReason update(const AlarmInputs& inputs, uint32_t nowMs);
   void silence(uint32_t nowMs);
+  void unsilence() { hasSilence_ = false; }
   void restartPreCooling(uint32_t nowMs);
 
   AlarmReason reason() const { return reason_; }

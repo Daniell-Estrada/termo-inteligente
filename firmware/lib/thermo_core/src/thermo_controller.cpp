@@ -15,7 +15,7 @@ namespace {
 constexpr const char* UNKNOWN_USER = "?";
 }
 
-ThermoController::ThermoController(ThermoSettings& settings, TemperatureProfile profile,
+ThermoController::ThermoController(ThermoSettings& settings, const Profile& profile,
                                    const CardAuthorizer& authorizer, EventSink& events)
     : settings_(settings),
       profile_(profile),
@@ -32,19 +32,19 @@ ThermoController::ThermoController(ThermoSettings& settings, TemperatureProfile 
   restoreProfile(profile);
 }
 
-void ThermoController::restoreProfile(TemperatureProfile profile) {
+void ThermoController::restoreProfile(const Profile& profile) {
   profile_ = profile;
   settings_.temperature = settingsFor(profile);
 }
 
-void ThermoController::useProfile(TemperatureProfile profile, const char* source, uint32_t nowMs) {
+void ThermoController::useProfile(const Profile& profile, const char* source, uint32_t nowMs) {
   profile_ = profile;
   settings_.temperature = settingsFor(profile);
   alarms_.restartPreCooling(nowMs);
   stats_.reset();
   if (insideC_) stats_.add(*insideC_, nowMs);
   char detail[EVENT_DETAIL_SIZE];
-  std::snprintf(detail, sizeof(detail), "%s %.20s", profileCode(profile), source);
+  std::snprintf(detail, sizeof(detail), "%s %.15s", profile.id, source);
   events_.publish(makeEvent(EventType::ProfileChanged, detail));
   refreshState(nowMs);
 }
@@ -140,12 +140,91 @@ void ThermoController::onCommand(const Command& command, uint32_t nowMs) {
       events_.publish(makeEvent(EventType::BuzzerSilenced, command.source));
       return;
     case CommandType::UseColdChain:
-      useProfile(TemperatureProfile::ColdChain, command.source, nowMs);
+      useProfile(builtinProfile(TemperatureProfile::ColdChain), command.source, nowMs);
       return;
     case CommandType::UseControlledRoom:
-      useProfile(TemperatureProfile::ControlledRoom, command.source, nowMs);
+      useProfile(builtinProfile(TemperatureProfile::ControlledRoom), command.source, nowMs);
+      return;
+    case CommandType::UseProfile:
+      if (const std::optional<Profile> profile = makeProfile(command.profile.id, command.profile.name,
+                                                             command.profile.minC, command.profile.maxC)) {
+        useProfile(*profile, command.source, nowMs);
+      }
+      return;
+    case CommandType::Lock:
+      if (!lock_.lockBy(command.source)) events_.publish(makeEvent(EventType::Locked, command.source));
+      return;
+    case CommandType::Unsilence:
+      alarms_.unsilence();
+      events_.publish(makeEvent(EventType::BuzzerResumed, command.source));
+      return;
+    case CommandType::Calibrate:
+      calibrate(command.source);
+      return;
+    case CommandType::FanAuto:
+      setFanMode(FanMode::Auto, command.source, nowMs);
+      return;
+    case CommandType::FanOn:
+      setFanMode(FanMode::On, command.source, nowMs);
+      return;
+    case CommandType::FanOff:
+      setFanMode(FanMode::Off, command.source, nowMs);
+      return;
+    case CommandType::Locate:
+      locateStartedAtMs_ = nowMs;
+      events_.publish(makeEvent(EventType::LocateStarted, command.source));
+      return;
+    case CommandType::ResetStats:
+      stats_.reset();
+      if (insideC_) stats_.add(*insideC_, nowMs);
+      events_.publish(makeEvent(EventType::StatsReset, command.source));
+      return;
+    case CommandType::RunSelfTest:
+    case CommandType::Reboot:
       return;
   }
+}
+
+void ThermoController::setFanMode(FanMode mode, const char* source, uint32_t nowMs) {
+  fanMode_ = mode;
+  fanModeAtMs_ = nowMs;
+  char detail[EVENT_DETAIL_SIZE];
+  std::snprintf(detail, sizeof(detail), "%s %.20s", fanModeCode(mode), source);
+  events_.publish(makeEvent(EventType::FanModeChanged, detail));
+}
+
+bool ThermoController::calibrateCompartment(CompartmentTracker& compartment, CompartmentGeometry& geometry) {
+  const std::optional<float> distance = compartment.estimator.distanceCm();
+  if (lock_.lidOpen() || !distance || !compartment.estimator.windowFull()) return false;
+  const OccupancySettings& limits = settings_.occupancy;
+  if (*distance < geometry.fullDistanceCm + limits.calibrationMinGapCm || *distance > limits.calibrationMaxCm) {
+    return false;
+  }
+  geometry.emptyDistanceCm = *distance;
+  compartment.estimator.refresh();
+  compartment.stablePct = compartment.estimator.percent();
+  return true;
+}
+
+void ThermoController::formatCalibration(const CompartmentTracker& compartment, bool updated, char* buffer,
+                                         size_t capacity) const {
+  if (updated) {
+    std::snprintf(buffer, capacity, "%.1f", static_cast<double>(*compartment.estimator.distanceCm()));
+  } else {
+    copyText(buffer, capacity, "?");
+  }
+}
+
+void ThermoController::calibrate(const char* source) {
+  const bool upper = calibrateCompartment(upper_, settings_.occupancy.upper);
+  const bool lower = calibrateCompartment(lower_, settings_.occupancy.lower);
+  char upperText[8];
+  char lowerText[8];
+  formatCalibration(upper_, upper, upperText, sizeof(upperText));
+  formatCalibration(lower_, lower, lowerText, sizeof(lowerText));
+  char detail[EVENT_DETAIL_SIZE];
+  std::snprintf(detail, sizeof(detail), "%s %s %.15s", upperText, lowerText, source);
+  events_.publish(makeEvent(EventType::SensorsCalibrated, detail));
 }
 
 void ThermoController::trackLidTransitions(uint32_t nowMs) {
@@ -170,6 +249,10 @@ void ThermoController::trackLidTransitions(uint32_t nowMs) {
 }
 
 void ThermoController::update(bool lidOpenRaw, uint32_t nowMs) {
+  if (fanMode_ != FanMode::Auto && nowMs - fanModeAtMs_ >= settings_.control.manualFanMs) {
+    setFanMode(FanMode::Auto, "", nowMs);
+  }
+  if (locateStartedAtMs_ && nowMs - *locateStartedAtMs_ >= settings_.control.locateMs) locateStartedAtMs_.reset();
   lock_.updateLid(lid_.update(lidOpenRaw, nowMs), nowMs);
   trackLidTransitions(nowMs);
   const std::optional<float> inside = insideSensorFault_ ? std::nullopt : insideC_;
@@ -183,6 +266,7 @@ void ThermoController::update(bool lidOpenRaw, uint32_t nowMs) {
 }
 
 uint16_t ThermoController::soundAt(uint32_t nowMs) const {
+  if (locateStartedAtMs_) return locatePatternHz(nowMs - *locateStartedAtMs_);
   if (alarms_.active()) return alarms_.silenced(nowMs) ? 0 : alarmPatternHz(alarms_.reason(), nowMs);
   if (!lock_.lidOpen()) return 0;
   return doorReminderHz(lock_.lidOpenForMs(nowMs), settings_.alarm.doorReminderAfterMs,
@@ -202,7 +286,10 @@ void ThermoController::refreshState(uint32_t nowMs) {
   state_.occupancyPct = overallOccupancyPct();
   state_.lidOpen = lock_.lidOpen();
   state_.lidOpenForMs = lock_.lidOpenForMs(nowMs);
-  state_.fanOn = fan_.demand() && !lock_.lidOpen();
+  const bool fanWanted = fanMode_ == FanMode::Auto ? fan_.demand() : fanMode_ == FanMode::On;
+  state_.fanOn = fanWanted && !lock_.lidOpen();
+  state_.fanMode = fanMode_;
+  state_.locating = locateStartedAtMs_.has_value();
   state_.locked = lock_.locked();
   state_.alarmReason = alarms_.reason();
   state_.preCooling = alarms_.preCooling();

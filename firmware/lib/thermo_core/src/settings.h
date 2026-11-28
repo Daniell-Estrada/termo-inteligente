@@ -50,7 +50,14 @@ struct OccupancySettings {
   int normalPercent = 80;
   int itemChangeMinPercent = 10;
   float noiseMarginCm = 1.5f;
+  float calibrationMaxCm = 40.0f;
+  float calibrationMinGapCm = 2.0f;
   uint32_t itemSettleMs = 2000;
+};
+
+struct ControlSettings {
+  uint32_t manualFanMs = 1800000;
+  uint32_t locateMs = 10000;
 };
 
 struct ThermoSettings {
@@ -58,6 +65,7 @@ struct ThermoSettings {
   AlarmSettings alarm;
   AccessSettings access;
   OccupancySettings occupancy;
+  ControlSettings control;
 };
 
 }

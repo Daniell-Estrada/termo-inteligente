@@ -59,6 +59,8 @@ size_t serializeReading(const ThermoState& state, uint32_t sequence, char* buffe
   const NumberField upperOccupancy(asNumber(state.upperOccupancyPct), 0);
   const NumberField lowerOccupancy(asNumber(state.lowerOccupancyPct), 0);
   const NumberField dewPoint(state.dewPointC, 1);
+  char profileName[PROFILE_NAME_SIZE * 2];
+  escapeJson(state.profile.name, profileName, sizeof(profileName));
   const TemperatureSummary& summary = state.temperature;
   const NumberField minC(summary.minC, 2);
   const NumberField maxC(summary.maxC, 2);
@@ -76,15 +78,17 @@ size_t serializeReading(const ThermoState& state, uint32_t sequence, char* buffe
       "\"dist_lower\":%s,\"occupancy\":%d,\"occupancy_upper\":%s,\"occupancy_lower\":%s,\"door_open\":%s,"
       "\"fan_on\":%s,\"locked\":%s,\"alarm\":%s,\"alarm_reason\":\"%s\","
       "\"sensor_error\":%s,\"t_min\":%s,\"t_max\":%s,\"mkt\":%s,\"trend\":%s,\"eta_min\":%s,\"eta_safe_min\":%s,"
-      "\"in_range_pct\":%.1f,\"profile\":\"%s\",\"safe_min\":%.1f,\"safe_max\":%.1f,\"uptime\":%lu}",
+      "\"in_range_pct\":%.1f,\"profile\":\"%s\",\"profile_name\":\"%s\",\"safe_min\":%.1f,\"safe_max\":%.1f,"
+      "\"silenced\":%s,\"fan_mode\":\"%s\",\"locating\":%s,\"uptime\":%lu}",
       SCHEMA_VERSION, SERVER_TIMESTAMP, static_cast<unsigned long>(sequence), insideC.c_str(), ambientC.c_str(),
       humidity.c_str(), dewPoint.c_str(), distance.c_str(), lowerDistance.c_str(), state.occupancyPct,
       upperOccupancy.c_str(), lowerOccupancy.c_str(), state.lidOpen ? "true" : "false", state.fanOn ? "true" : "false", state.locked ? "true" : "false",
       state.alarmReason != AlarmReason::Ok ? "true" : "false", alarmReasonCode(state.alarmReason),
       state.insideSensorFault ? "true" : "false", minC.c_str(), maxC.c_str(), mktC.c_str(), trend.c_str(), eta.c_str(),
       etaSafe.c_str(),
-      static_cast<double>(summary.timeInRangePct), profileCode(state.profile), static_cast<double>(state.safeMinC),
-      static_cast<double>(state.safeMaxC), static_cast<unsigned long>(state.uptimeS));
+      static_cast<double>(summary.timeInRangePct), state.profile.id, profileName,
+      static_cast<double>(state.safeMinC), static_cast<double>(state.safeMaxC), state.buzzerSilenced ? "true" : "false",
+      fanModeCode(state.fanMode), state.locating ? "true" : "false", static_cast<unsigned long>(state.uptimeS));
   return clampLength(written, capacity);
 }
 

@@ -14,6 +14,16 @@ constexpr SerialKeyword KEYWORDS[] = {
     {"SILENCE", thermo::CommandType::Silence},
     {"COLD_CHAIN", thermo::CommandType::UseColdChain},
     {"CONTROLLED_ROOM", thermo::CommandType::UseControlledRoom},
+    {"LOCK", thermo::CommandType::Lock},
+    {"UNSILENCE", thermo::CommandType::Unsilence},
+    {"CALIBRATE", thermo::CommandType::Calibrate},
+    {"FAN_AUTO", thermo::CommandType::FanAuto},
+    {"FAN_ON", thermo::CommandType::FanOn},
+    {"FAN_OFF", thermo::CommandType::FanOff},
+    {"LOCATE", thermo::CommandType::Locate},
+    {"SELF_TEST", thermo::CommandType::RunSelfTest},
+    {"REBOOT", thermo::CommandType::Reboot},
+    {"RESET_STATS", thermo::CommandType::ResetStats},
 };
 constexpr const char* CSV_HEADER =
     "t_s,t_in_c,t_out_c,hum_pct,dist_cm,occupancy_pct,door_open,fan_on,locked,alarm,alarm_reason,safe_min_c,"

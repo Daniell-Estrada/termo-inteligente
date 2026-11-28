@@ -1,6 +1,7 @@
 #include <Arduino.h>
 
 #include <cstdio>
+#include <optional>
 
 #include "app/periodic.h"
 #include "app/profile_store.h"
@@ -62,9 +63,16 @@ app::SerialConsole console(Serial, logQueue);
 ui::SoundEffects sounds;
 ui::LockHaptics haptics(lockServo);
 app::ProfileStore profileStore(config::DEFAULT_PROFILE);
+app::CalibrationStore calibrationStore;
 extern ui::Dashboard dashboard;
-thermo::EventFanOut<6> events({&console, &networkSink, &sounds, &haptics, &profileStore, &dashboard});
-thermo::ThermoController controller(settings, config::DEFAULT_PROFILE, authorizer, events);
+thermo::EventFanOut<7> events(
+    {&console, &networkSink, &sounds, &haptics, &profileStore, &calibrationStore, &dashboard});
+thermo::ThermoController controller(settings, thermo::builtinProfile(config::DEFAULT_PROFILE), authorizer, events);
+struct RebootRequest {
+  uint32_t requestedAtMs;
+  std::optional<uint32_t> queueEmptySinceMs;
+};
+std::optional<RebootRequest> reboot;
 ui::Dashboard dashboard(oled, settings, controller.temperatureStats(),
                         {config::DISPLAY_OVERLAY_MS, config::DISPLAY_PAGE_MS});
 
@@ -124,6 +132,25 @@ const ui::SelfTestItem SELF_TEST[] = {
 };
 constexpr size_t SELF_TEST_COUNT = sizeof(SELF_TEST) / sizeof(SELF_TEST[0]);
 
+bool isServoProbe(const ui::SelfTestItem& item) { return item.probe == probeServo; }
+
+void publishSelfTest(int passed, size_t total) {
+  char detail[thermo::EVENT_DETAIL_SIZE];
+  std::snprintf(detail, sizeof(detail), "%d/%d", passed, static_cast<int>(total));
+  events.publish(thermo::makeEvent(thermo::EventType::SelfTest, detail));
+}
+
+void runRemoteSelfTest() {
+  const bool servoSafe = controller.state().locked && !controller.state().lidOpen;
+  ui::SelfTestItem items[SELF_TEST_COUNT];
+  size_t count = 0;
+  for (const ui::SelfTestItem& item : SELF_TEST) {
+    if (servoSafe || !isServoProbe(item)) items[count++] = item;
+  }
+  ui::BootSequence boot(oled, buzzer);
+  publishSelfTest(boot.runSelfTest(items, count), count);
+}
+
 void beginHardware() {
   lidSwitch.begin();
   ultrasonic.begin();
@@ -143,10 +170,7 @@ void beginHardware() {
 void runBootSequence() {
   ui::BootSequence boot(oled, buzzer);
   boot.playSplash();
-  const int passed = boot.runSelfTest(SELF_TEST, SELF_TEST_COUNT);
-  char detail[thermo::EVENT_DETAIL_SIZE];
-  std::snprintf(detail, sizeof(detail), "%d/%d", passed, static_cast<int>(SELF_TEST_COUNT));
-  events.publish(thermo::makeEvent(thermo::EventType::SelfTest, detail));
+  publishSelfTest(boot.runSelfTest(SELF_TEST, SELF_TEST_COUNT), SELF_TEST_COUNT);
 }
 
 void readNextCompartment(uint32_t now) {
@@ -165,17 +189,44 @@ void readSensors(uint32_t now) {
   if (distanceTimer.due(now) && !controller.state().lidOpen) readNextCompartment(now);
 }
 
+void handleCommand(const thermo::Command& command, uint32_t now) {
+  switch (command.type) {
+    case thermo::CommandType::RunSelfTest:
+      runRemoteSelfTest();
+      return;
+    case thermo::CommandType::Reboot:
+      events.publish(thermo::makeEvent(thermo::EventType::RebootRequested, command.source));
+      reboot = RebootRequest{now, std::nullopt};
+      return;
+    default:
+      controller.onCommand(command, now);
+      return;
+  }
+}
+
+void serviceReboot(uint32_t now) {
+  const uint32_t elapsed = now - reboot->requestedAtMs;
+  if (eventQueue.waiting() > 0 || networkStatus.eventInFlight()) {
+    reboot->queueEmptySinceMs.reset();
+  } else if (!reboot->queueEmptySinceMs) {
+    reboot->queueEmptySinceMs = now;
+  }
+  const bool flushed =
+      reboot->queueEmptySinceMs && now - *reboot->queueEmptySinceMs >= config::REBOOT_FLUSH_GRACE_MS;
+  if ((elapsed >= config::REBOOT_DELAY_MS && flushed) || elapsed >= config::REBOOT_MAX_WAIT_MS) ESP.restart();
+}
+
 void readAccessInputs(uint32_t now) {
   char uid[hw::CARD_UID_SIZE];
   if (cardReader.poll(uid, sizeof(uid))) controller.onCard(uid, now);
   const app::SerialInput input = console.readInput();
   if (input.kind == app::SerialInputKind::Command) {
-    controller.onCommand(thermo::makeCommand(input.command, SERIAL_SOURCE), now);
+    handleCommand(thermo::makeCommand(input.command, SERIAL_SOURCE), now);
   } else if (input.kind == app::SerialInputKind::CardUid) {
     controller.onCard(input.text, now);
   }
   thermo::Command command;
-  while (commandQueue.tryReceive(command)) controller.onCommand(command, now);
+  while (commandQueue.tryReceive(command)) handleCommand(command, now);
 }
 
 void driveOutputs(uint32_t now) {
@@ -195,6 +246,7 @@ void setup() {
   Serial.begin(config::SERIAL_BAUD);
   Serial.setTimeout(SERIAL_READ_TIMEOUT_MS);
   controller.restoreProfile(profileStore.load());
+  calibrationStore.apply(settings.occupancy);
   beginHardware();
   runBootSequence();
   insideProbe.begin();
@@ -210,6 +262,8 @@ void loop() {
   readAccessInputs(now);
   controller.update(lidSwitch.isOpen(), millis());
   driveOutputs(millis());
+  profileStore.saveIfChanged(controller.state().profile);
   console.printLogs();
+  if (reboot) serviceReboot(millis());
   delay(config::CONTROL_LOOP_DELAY_MS);
 }

@@ -69,6 +69,59 @@ Dashboard::ItemChange parseItemChange(const char* detail) {
   return change;
 }
 
+void asciiFold(const char* text, char* buffer, size_t capacity) {
+  struct Fold {
+    const char* utf8;
+    char ascii;
+  };
+  static constexpr Fold FOLDS[] = {{"á", 'a'}, {"é", 'e'}, {"í", 'i'}, {"ó", 'o'}, {"ú", 'u'}, {"ü", 'u'},
+                                   {"ñ", 'n'}, {"Á", 'A'}, {"É", 'E'}, {"Í", 'I'}, {"Ó", 'O'}, {"Ú", 'U'},
+                                   {"Ñ", 'N'}, {"°", 'o'}};
+  size_t length = 0;
+  for (const char* c = text; *c != '\0' && length + 1 < capacity;) {
+    const unsigned char current = static_cast<unsigned char>(*c);
+    if (current < 0x80) {
+      buffer[length++] = *c++;
+      continue;
+    }
+    char replacement = '?';
+    size_t skip = 1;
+    for (const Fold& fold : FOLDS) {
+      const size_t size = std::strlen(fold.utf8);
+      if (std::strncmp(c, fold.utf8, size) == 0) {
+        replacement = fold.ascii;
+        skip = size;
+        break;
+      }
+    }
+    if (skip == 1) {
+      while ((static_cast<unsigned char>(c[skip]) & 0xC0) == 0x80) ++skip;
+    }
+    buffer[length++] = replacement;
+    c += skip;
+  }
+  buffer[length] = '\0';
+}
+
+const char* fanModeLabel(const char* detail) {
+  if (std::strncmp(detail, "ON", 2) == 0) return s::FAN_ON;
+  if (std::strncmp(detail, "OFF", 3) == 0) return s::FAN_OFF;
+  return s::FAN_AUTO;
+}
+
+void formatCalibration(const char* detail, char* buffer, size_t capacity) {
+  char text[thermo::EVENT_DETAIL_SIZE];
+  thermo::copyText(text, sizeof(text), detail);
+  char* context = nullptr;
+  const char* upper = strtok_r(text, " ", &context);
+  const char* lower = strtok_r(nullptr, " ", &context);
+  if (upper == nullptr || lower == nullptr || (std::strcmp(upper, "?") == 0 && std::strcmp(lower, "?") == 0)) {
+    thermo::copyText(buffer, capacity, s::CALIBRATION_FAILED);
+    return;
+  }
+  std::snprintf(buffer, capacity, s::CALIBRATED_FORMAT, upper, lower);
+}
+
 void formatCompartment(char* buffer, size_t capacity, std::optional<int> percent) {
   if (percent) {
     std::snprintf(buffer, capacity, s::COMPARTMENT_PERCENT_FORMAT, *percent);
@@ -124,6 +177,24 @@ void Dashboard::publish(const thermo::Event& event) {
     case EventType::ProfileChanged:
       showOverlay(Overlay::Profile, "");
       break;
+    case EventType::FanModeChanged:
+      showNotice(s::FAN_TITLE, fanModeLabel(event.detail));
+      break;
+    case EventType::SensorsCalibrated: {
+      char line[thermo::EVENT_DETAIL_SIZE];
+      formatCalibration(event.detail, line, sizeof(line));
+      showNotice(s::CALIBRATED_TITLE, line);
+      break;
+    }
+    case EventType::StatsReset:
+      showNotice(s::STATS_RESET_TITLE, s::STATS_RESET_HINT);
+      break;
+    case EventType::BuzzerResumed:
+      showNotice(s::SOUND_BACK_TITLE, event.detail);
+      break;
+    case EventType::RebootRequested:
+      showNotice(s::REBOOT_TITLE, event.detail);
+      break;
     case EventType::Locked:
       if (event.detail[0] != '\0') showOverlay(Overlay::LockedBy, event.detail);
       break;
@@ -174,7 +245,9 @@ void Dashboard::render(const thermo::ThermoState& state, const net::NetworkSnaps
   }
   const uint32_t overlayElapsed = nowMs - overlayStartedAtMs_;
   profileShown_ = state.profile;
-  if (overlay_ != Overlay::None && overlayElapsed < timing_.overlayMs) {
+  if (state.locating) {
+    drawLocate(nowMs);
+  } else if (overlay_ != Overlay::None && overlayElapsed < timing_.overlayMs) {
     startItemOverlay(state);
     drawOverlay(overlayElapsed);
   } else if (state.alarmReason != thermo::AlarmReason::Ok) {
@@ -263,12 +336,39 @@ void Dashboard::drawOverlay(uint32_t elapsedMs) {
     case Overlay::Profile: {
       icons::thermometer(g, 14, 14, 44, progress, 0.3f, 0.7f);
       printAt(36, 16, 2, s::PROFILE_TITLE);
-      printCentered(48, 1, profileLabel(profileShown_));
+      char name[thermo::PROFILE_NAME_SIZE];
+      asciiFold(profileShown_.name, name, sizeof(name));
+      printCentered(40, 1, name);
+      std::snprintf(line, sizeof(line), s::PROFILE_RANGE_FORMAT, static_cast<double>(profileShown_.minC),
+                    static_cast<double>(profileShown_.maxC));
+      printCentered(52, 1, line);
+      break;
+    }
+    case Overlay::Notice: {
+      icons::check(g, 58, 6, 12);
+      printCentered(28, 1, noticeTitle_);
+      printCentered(44, 1, noticeLine_);
       break;
     }
     case Overlay::None:
       break;
   }
+}
+
+void Dashboard::showNotice(const char* title, const char* line) {
+  showOverlay(Overlay::Notice, "");
+  asciiFold(title, noticeTitle_, sizeof(noticeTitle_));
+  asciiFold(line, noticeLine_, sizeof(noticeLine_));
+}
+
+void Dashboard::drawLocate(uint32_t nowMs) {
+  Adafruit_GFX& g = display_.canvas();
+  const bool inverted = blinkOn(nowMs);
+  if (inverted) g.fillRect(0, 0, hw::OledDisplay::WIDTH, hw::OledDisplay::HEIGHT, ON);
+  g.setTextColor(inverted ? OFF : ON);
+  printCentered(18, 2, s::LOCATE_TITLE);
+  printCentered(46, 1, s::LOCATE_HINT);
+  g.setTextColor(ON);
 }
 
 void Dashboard::startItemOverlay(const thermo::ThermoState& state) {

@@ -27,7 +27,9 @@ static ThermoState sampleState() {
   state.locked = true;
   state.alarmReason = AlarmReason::Ok;
   state.uptimeS = 3605;
-  state.profile = thermo::TemperatureProfile::ColdChain;
+  state.profile = thermo::builtinProfile(thermo::TemperatureProfile::ColdChain);
+  state.fanMode = thermo::FanMode::On;
+  state.buzzerSilenced = true;
   state.safeMinC = 2.0f;
   state.safeMaxC = 8.0f;
   return state;
@@ -63,6 +65,10 @@ void test_reading_has_contract_fields() {
   TEST_ASSERT_TRUE(document["locked"].as<bool>());
   TEST_ASSERT_EQUAL_STRING("OK", document["alarm_reason"].as<const char*>());
   TEST_ASSERT_EQUAL_STRING("COLD_CHAIN", document["profile"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("Refrigerado", document["profile_name"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("ON", document["fan_mode"].as<const char*>());
+  TEST_ASSERT_TRUE(document["silenced"].as<bool>());
+  TEST_ASSERT_FALSE(document["locating"].as<bool>());
   TEST_ASSERT_EQUAL_FLOAT(8.0f, document["safe_max"].as<float>());
   writeFixture("reading.json", json);
 }

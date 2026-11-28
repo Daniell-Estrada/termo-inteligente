@@ -24,6 +24,20 @@ struct Temperature {
   char text[12];
 };
 
+struct Compact {
+  explicit Compact(float value) {
+    std::snprintf(text, sizeof(text), "%.1f", static_cast<double>(value));
+    const size_t length = std::strlen(text);
+    if (length > 2 && std::strcmp(text + length - 2, ".0") == 0) text[length - 2] = '\0';
+  }
+  char text[12];
+};
+
+void formatProfileLabel(const thermo::Profile& profile, char* buffer, size_t capacity) {
+  std::snprintf(buffer, capacity, es::telegram::PROFILE_LABEL_FORMAT, profile.name, Compact(profile.minC).text,
+                Compact(profile.maxC).text);
+}
+
 std::optional<float> insideOf(const thermo::ThermoState& state) {
   return state.insideSensorFault ? std::nullopt : state.insideC;
 }
@@ -110,17 +124,74 @@ bool describeItemChange(const char* rawDetail, bool added, char* buffer, size_t 
   return true;
 }
 
-bool describeProfileChange(const char* detail, char* buffer, size_t capacity) {
+bool splitSource(const char* detail, char* head, size_t capacity, const char** source) {
   const char* space = std::strchr(detail, ' ');
-  char code[thermo::EVENT_DETAIL_SIZE];
-  thermo::copyText(code, space ? std::min(sizeof(code), static_cast<size_t>(space - detail) + 1) : sizeof(code), detail);
-  const std::optional<thermo::TemperatureProfile> profile = thermo::parseProfile(code);
-  if (!profile) return false;
-  const char* source = space ? space + 1 : "";
+  thermo::copyText(head, space ? std::min(capacity, static_cast<size_t>(space - detail) + 1) : capacity, detail);
+  *source = space ? space + 1 : "";
+  return !fromTelegram(*source);
+}
+
+bool describeProfileChange(const char* detail, const thermo::ThermoState& state, char* buffer, size_t capacity) {
+  char id[thermo::EVENT_DETAIL_SIZE];
+  const char* source = "";
+  if (!splitSource(detail, id, sizeof(id), &source)) return false;
+  char who[thermo::EVENT_DETAIL_SIZE * 2];
+  describeSource(source, who, sizeof(who));
+  char label[thermo::PROFILE_NAME_SIZE + 32];
+  if (std::strcmp(id, state.profile.id) == 0) {
+    formatProfileLabel(state.profile, label, sizeof(label));
+  } else {
+    thermo::copyText(label, sizeof(label), id);
+  }
+  std::snprintf(buffer, capacity, es::telegram::PROFILE_CHANGED_BY_FORMAT, label, who);
+  return true;
+}
+
+bool describeFanMode(const char* detail, char* buffer, size_t capacity) {
+  namespace t = es::telegram;
+  char mode[thermo::EVENT_DETAIL_SIZE];
+  const char* source = "";
+  if (!splitSource(detail, mode, sizeof(mode), &source)) return false;
+  if (*source == '\0') {
+    thermo::copyText(buffer, capacity, t::FAN_MODE_EXPIRED);
+    return true;
+  }
+  const char* label = std::strcmp(mode, "ON") == 0    ? t::FAN_MODE_ON
+                      : std::strcmp(mode, "OFF") == 0 ? t::FAN_MODE_OFF
+                                                      : t::FAN_MODE_AUTO;
+  char who[thermo::EVENT_DETAIL_SIZE * 2];
+  describeSource(source, who, sizeof(who));
+  std::snprintf(buffer, capacity, t::FAN_MODE_FORMAT, label, who);
+  return true;
+}
+
+bool describeCalibration(const char* detail, char* buffer, size_t capacity) {
+  namespace t = es::telegram;
+  char text[thermo::EVENT_DETAIL_SIZE];
+  thermo::copyText(text, sizeof(text), detail);
+  char* context = nullptr;
+  const char* upper = strtok_r(text, " ", &context);
+  const char* lower = strtok_r(nullptr, " ", &context);
+  const char* source = strtok_r(nullptr, "", &context);
+  if (upper == nullptr || lower == nullptr) return false;
+  if (source == nullptr) source = "";
+  char who[thermo::EVENT_DETAIL_SIZE * 2];
+  describeSource(source, who, sizeof(who));
+  const bool failed = std::strcmp(upper, "?") == 0 && std::strcmp(lower, "?") == 0;
+  if (failed) {
+    std::snprintf(buffer, capacity, t::CALIBRATION_FAILED_FORMAT, who);
+    return true;
+  }
+  std::snprintf(buffer, capacity, t::CALIBRATED_FORMAT, who, std::strcmp(upper, "?") == 0 ? t::NOT_CALIBRATED : upper,
+                std::strcmp(lower, "?") == 0 ? t::NOT_CALIBRATED : lower);
+  return true;
+}
+
+bool describeFromSource(const char* format, const char* source, char* buffer, size_t capacity) {
   if (fromTelegram(source)) return false;
   char who[thermo::EVENT_DETAIL_SIZE * 2];
   describeSource(source, who, sizeof(who));
-  std::snprintf(buffer, capacity, es::telegram::PROFILE_CHANGED_BY_FORMAT, profileTelegramLabel(*profile), who);
+  std::snprintf(buffer, capacity, format, who);
   return true;
 }
 
@@ -148,7 +219,17 @@ bool telegramNotification(const thermo::Event& event, const thermo::ThermoState&
       std::snprintf(buffer, capacity, t::BUZZER_SILENCED_FORMAT, who);
       return true;
     case thermo::EventType::ProfileChanged:
-      return describeProfileChange(event.detail, buffer, capacity);
+      return describeProfileChange(event.detail, state, buffer, capacity);
+    case thermo::EventType::FanModeChanged:
+      return describeFanMode(event.detail, buffer, capacity);
+    case thermo::EventType::SensorsCalibrated:
+      return describeCalibration(event.detail, buffer, capacity);
+    case thermo::EventType::BuzzerResumed:
+      return describeFromSource(t::BUZZER_RESUMED_FORMAT, event.detail, buffer, capacity);
+    case thermo::EventType::StatsReset:
+      return describeFromSource(t::STATS_RESET_FORMAT, event.detail, buffer, capacity);
+    case thermo::EventType::RebootRequested:
+      return describeFromSource(t::REBOOT_FORMAT, event.detail, buffer, capacity);
     case thermo::EventType::DoorForced:
       thermo::copyText(buffer, capacity, t::DOOR_FORCED);
       return true;
@@ -204,8 +285,11 @@ void telegramStatus(const thermo::ThermoState& state, char* buffer, size_t capac
   formatCompartment(lower, sizeof(lower), state.lowerOccupancyPct);
   message.add(t::STATUS_OCCUPANCY_FORMAT, state.occupancyPct, upper, lower);
   message.add(t::STATUS_LID_FORMAT, state.lidOpen ? t::OPEN : t::CLOSED, state.locked ? t::LOCKED : t::UNLOCKED);
-  message.add(t::STATUS_FAN_FORMAT, state.fanOn ? t::ON : t::OFF);
-  message.add(t::STATUS_PROFILE_FORMAT, profileTelegramLabel(state.profile));
+  message.add(state.fanMode == thermo::FanMode::Auto ? t::STATUS_FAN_FORMAT : t::STATUS_FAN_MANUAL_FORMAT,
+              state.fanOn ? t::ON : t::OFF);
+  char profile[thermo::PROFILE_NAME_SIZE + 32];
+  formatProfileLabel(state.profile, profile, sizeof(profile));
+  message.add(t::STATUS_PROFILE_FORMAT, profile);
   message.add(t::STATUS_IN_RANGE_FORMAT, static_cast<double>(state.temperature.timeInRangePct));
   if (state.alarmReason != thermo::AlarmReason::Ok) {
     message.add(t::STATUS_ALARM_FORMAT, alarmSentence(state.alarmReason));

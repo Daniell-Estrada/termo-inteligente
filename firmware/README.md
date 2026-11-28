@@ -57,9 +57,26 @@ El perfil se cambia sin volver a cargar el firmware y queda guardado en la memor
 
 - Por serie: `COLD_CHAIN` o `CONTROLLED_ROOM`.
 - Por Telegram: `/perfil_2_8` o `/perfil_15_25`.
-- Desde la app: comandos `USE_COLD_CHAIN` y `USE_CONTROLLED_ROOM`.
+- Desde la app: comandos `USE_COLD_CHAIN` y `USE_CONTROLLED_ROOM`, o `USE_PROFILE` con un perfil personalizado.
 
 Al cambiarlo se reinician el pre-enfriamiento y las estadísticas (MKT, % en rango, mínima y máxima), porque dependen del rango.
+
+**Perfiles personalizados:** se crean y editan en la app (nombre, mínima y máxima, hasta 8). El comando trae el rango completo y el ESP32 guarda el perfil activo en su memoria, así sigue funcionando sin internet. El ventilador se enciende al 70 % del rango y se apaga al 50 %; por ejemplo, de 2 a 12 °C enciende a 9 °C y apaga a 7 °C.
+
+## Acciones remotas
+
+Desde la app, Telegram o la consola serie:
+
+| Acción | App / serie | Telegram | Qué hace |
+|---|---|---|---|
+| Abrir / bloquear | `UNLOCK` / `LOCK` | `/abrir` / `/bloquear` | Desbloquea 10 s o cierra al instante |
+| Silenciar / reactivar | `SILENCE` / `UNSILENCE` | `/silenciar` / `/sonido` | Calla el buzzer 5 min o cancela el silencio |
+| Ventilador | `FAN_AUTO`, `FAN_ON`, `FAN_OFF` | `/ventilador_auto`, `/ventilador_encender`, `/ventilador_apagar` | El modo manual dura 30 min y vuelve a automático. Con la tapa abierta el ventilador siempre se apaga |
+| Calibrar | `CALIBRATE` | `/calibrar` | Con la tapa cerrada y el termo vacío, toma la distancia actual de cada compartimento como 0 % y la guarda |
+| Localizar | `LOCATE` | `/localizar` | Suena y parpadea la OLED 10 s |
+| Autodiagnóstico | `SELF_TEST` | `/autotest` | Repite el autotest del arranque y publica el resultado. Omite la cerradura si está abierta |
+| Reiniciar estadísticas | `RESET_STATS` | `/reiniciar_estadisticas` | Mínima, máxima, MKT y tiempo en rango empiezan de nuevo |
+| Reiniciar termo | `REBOOT` | `/reiniciar` | Publica el evento y reinicia el ESP32 a los 4 s |
 
 ## Qué hace cada componente
 
@@ -80,7 +97,7 @@ Al cambiarlo se reinician el pre-enfriamiento y las estadísticas (MKT, % en ran
 - **DHT11:** compensación del ventilador cuando hace calor afuera, punto de rocío y alarma **CALOR EXTERIOR** si pasa de 35 °C (se apaga por debajo de 33 °C). Tiene su propio sonido: dos tonos cada 3 s.
 - **HC-SR04 + RC522:** dos sensores, uno por compartimento, leídos por turnos cada 500 ms para que no se crucen los ecos. La ocupación total es el promedio de los dos. Al cerrar la tapa compara la ocupación de cada compartimento con la de antes de abrir. Si cambió 10 % o más, registra quién retiró o ingresó medicamento.
 - **Servo:** movimiento suave sin bloquear el programa. Queda sujeto con la puerta cerrada (150°). Hace un pequeño "no" (hacia el tope, sin destrabar) cuando la tarjeta es denegada.
-- **Ventilador:** control con histéresis según el perfil (de 20 a 22 °C en ambiente controlado, de 4 a 6 °C en refrigerado). Un pulso de prueba al arrancar.
+- **Ventilador:** control con histéresis según el perfil (de 20 a 22 °C en ambiente controlado, de 4 a 6 °C en refrigerado). Un pulso de prueba al arrancar. Se puede forzar encendido o apagado por 30 min.
 
 ## Consola serie (115200)
 
@@ -91,6 +108,7 @@ Al cambiarlo se reinician el pre-enfriamiento y las estadísticas (MKT, % en ran
 - Entrada:
   - `SILENCE` silencia el buzzer 5 min.
   - `COLD_CHAIN` o `CONTROLLED_ROOM` cambia el perfil.
+  - `LOCK`, `UNSILENCE`, `CALIBRATE`, `FAN_AUTO`, `FAN_ON`, `FAN_OFF`, `LOCATE`, `SELF_TEST`, `RESET_STATS` y `REBOOT`, como en la tabla de acciones remotas.
   - Cualquier otro texto se trata como el UID de una tarjeta.
 
 ## Diagnóstico por componente (`env:diagnostics`)

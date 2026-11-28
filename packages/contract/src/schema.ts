@@ -42,8 +42,9 @@ export type EventType = (typeof EVENT_TYPES)[number];
 export type CommandType = (typeof COMMAND_TYPES)[number];
 export type Profile = (typeof PROFILES)[number];
 
-const celsius = z.number().nullable();
-const minutes = z.number().int().nonnegative().nullable();
+const celsius = z.number().nullable().default(null);
+const minutes = z.number().int().nonnegative().nullable().default(null);
+const optionalNumber = z.number().nullable().default(null);
 
 export const readingSchema = z.object({
   v: z.literal(SCHEMA_VERSION),
@@ -51,9 +52,9 @@ export const readingSchema = z.object({
   seq: z.number().int().nonnegative(),
   t_in: celsius,
   t_out: celsius,
-  hum: z.number().nullable(),
+  hum: optionalNumber,
   dew_point: celsius,
-  dist: z.number().nullable(),
+  dist: optionalNumber,
   occupancy: z.number().int().min(0).max(100),
   door_open: z.boolean(),
   fan_on: z.boolean(),
@@ -64,7 +65,7 @@ export const readingSchema = z.object({
   t_min: celsius,
   t_max: celsius,
   mkt: celsius,
-  trend: z.number().nullable(),
+  trend: optionalNumber,
   eta_min: minutes,
   eta_safe_min: minutes,
   in_range_pct: z.number().min(0).max(100),

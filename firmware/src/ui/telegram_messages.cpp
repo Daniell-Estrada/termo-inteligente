@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 #include "labels.h"
 #include "strings_es.h"
@@ -50,9 +52,56 @@ class MessageBuilder {
 
 }
 
+namespace {
+
+constexpr const char* APP_SOURCE_PREFIX = "App/";
+constexpr const char* SERIAL_SOURCE = "Serial";
+
+bool fromTelegram(const char* source) { return std::strcmp(source, es::telegram::SOURCE_NAME) == 0; }
+
+void describeSource(const char* source, char* buffer, size_t capacity) {
+  const size_t prefixLength = std::strlen(APP_SOURCE_PREFIX);
+  if (std::strncmp(source, APP_SOURCE_PREFIX, prefixLength) == 0) {
+    std::snprintf(buffer, capacity, es::telegram::SOURCE_APP_FORMAT, source + prefixLength);
+  } else if (std::strcmp(source, SERIAL_SOURCE) == 0) {
+    thermo::copyText(buffer, capacity, es::telegram::SOURCE_SERIAL);
+  } else {
+    thermo::copyText(buffer, capacity, source);
+  }
+}
+
+bool describeItemChange(const char* detail, bool added, char* buffer, size_t capacity) {
+  const char* space = std::strrchr(detail, ' ');
+  if (space == nullptr) return false;
+  char person[thermo::EVENT_DETAIL_SIZE];
+  thermo::copyText(person, std::min(sizeof(person), static_cast<size_t>(space - detail) + 1), detail);
+  const int amount = std::abs(std::atoi(space + 1));
+  const char* who = std::strcmp(person, "?") == 0 ? es::telegram::UNKNOWN_PERSON : person;
+  std::snprintf(buffer, capacity, added ? es::telegram::ITEM_ADDED_BY_FORMAT : es::telegram::ITEM_REMOVED_BY_FORMAT, who,
+                amount);
+  return true;
+}
+
+bool describeProfileChange(const char* detail, char* buffer, size_t capacity) {
+  const char* space = std::strchr(detail, ' ');
+  char code[thermo::EVENT_DETAIL_SIZE];
+  thermo::copyText(code, space ? std::min(sizeof(code), static_cast<size_t>(space - detail) + 1) : sizeof(code), detail);
+  const std::optional<thermo::TemperatureProfile> profile = thermo::parseProfile(code);
+  if (!profile) return false;
+  const char* source = space ? space + 1 : "";
+  if (fromTelegram(source)) return false;
+  char who[thermo::EVENT_DETAIL_SIZE * 2];
+  describeSource(source, who, sizeof(who));
+  std::snprintf(buffer, capacity, es::telegram::PROFILE_CHANGED_BY_FORMAT, profileTelegramLabel(*profile), who);
+  return true;
+}
+
+}
+
 bool telegramNotification(const thermo::Event& event, const thermo::ThermoState& state, char* buffer,
                           size_t capacity) {
   namespace t = es::telegram;
+  char who[thermo::EVENT_DETAIL_SIZE * 2];
   switch (event.type) {
     case thermo::EventType::AccessGranted:
       std::snprintf(buffer, capacity, t::ACCESS_GRANTED_FORMAT, event.detail);
@@ -61,8 +110,17 @@ bool telegramNotification(const thermo::Event& event, const thermo::ThermoState&
       std::snprintf(buffer, capacity, t::ACCESS_DENIED_FORMAT, event.detail);
       return true;
     case thermo::EventType::RemoteUnlock:
-      std::snprintf(buffer, capacity, t::REMOTE_UNLOCK_FORMAT, event.detail);
+      if (fromTelegram(event.detail)) return false;
+      describeSource(event.detail, who, sizeof(who));
+      std::snprintf(buffer, capacity, t::REMOTE_UNLOCK_FORMAT, who);
       return true;
+    case thermo::EventType::BuzzerSilenced:
+      if (fromTelegram(event.detail)) return false;
+      describeSource(event.detail, who, sizeof(who));
+      std::snprintf(buffer, capacity, t::BUZZER_SILENCED_FORMAT, who);
+      return true;
+    case thermo::EventType::ProfileChanged:
+      return describeProfileChange(event.detail, buffer, capacity);
     case thermo::EventType::DoorForced:
       thermo::copyText(buffer, capacity, t::DOOR_FORCED);
       return true;
@@ -71,14 +129,9 @@ bool telegramNotification(const thermo::Event& event, const thermo::ThermoState&
                     static_cast<double>(state.safeMaxC));
       return true;
     case thermo::EventType::ItemRemoved:
-      std::snprintf(buffer, capacity, t::ITEM_REMOVED_FORMAT, event.detail);
-      return true;
+      return describeItemChange(event.detail, false, buffer, capacity);
     case thermo::EventType::ItemAdded:
-      std::snprintf(buffer, capacity, t::ITEM_ADDED_FORMAT, event.detail);
-      return true;
-    case thermo::EventType::ProfileChanged:
-      std::snprintf(buffer, capacity, t::PROFILE_CHANGED_FORMAT, profileTelegramLabel(state.profile));
-      return true;
+      return describeItemChange(event.detail, true, buffer, capacity);
     case thermo::EventType::SelfTest:
       std::snprintf(buffer, capacity, t::SELF_TEST_FORMAT, event.detail);
       return true;
@@ -88,7 +141,7 @@ bool telegramNotification(const thermo::Event& event, const thermo::ThermoState&
     case thermo::EventType::AlarmRaised: {
       const Temperature inside(insideOf(state));
       const Temperature ambient(ambientOf(state));
-      std::snprintf(buffer, capacity, t::ALARM_RAISED_FORMAT, alarmLabelFromCode(event.detail), inside.text,
+      std::snprintf(buffer, capacity, t::ALARM_RAISED_FORMAT, alarmSentenceFromCode(event.detail), inside.text,
                     ambient.text, state.lidOpen ? t::OPEN : t::CLOSED);
       return true;
     }
@@ -120,8 +173,10 @@ void telegramStatus(const thermo::ThermoState& state, char* buffer, size_t capac
   message.add(t::STATUS_OCCUPANCY_FORMAT, state.occupancyPct);
   message.add(t::STATUS_LID_FORMAT, state.lidOpen ? t::OPEN : t::CLOSED, state.locked ? t::LOCKED : t::UNLOCKED);
   message.add(t::STATUS_FAN_FORMAT, state.fanOn ? t::ON : t::OFF);
+  message.add(t::STATUS_PROFILE_FORMAT, profileTelegramLabel(state.profile));
+  message.add(t::STATUS_IN_RANGE_FORMAT, static_cast<double>(state.temperature.timeInRangePct));
   if (state.alarmReason != thermo::AlarmReason::Ok) {
-    message.add(t::STATUS_ALARM_FORMAT, alarmLabel(state.alarmReason));
+    message.add(t::STATUS_ALARM_FORMAT, alarmSentence(state.alarmReason));
   } else {
     message.add("%s", t::STATUS_NO_ALARM);
   }

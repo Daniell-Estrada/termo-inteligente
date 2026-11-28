@@ -35,6 +35,16 @@ describe('firmware fixtures', () => {
     }
   });
 
+  it('reads null fields that Firebase omits when storing', () => {
+    const stored = Object.fromEntries(
+      Object.entries(storedByFirebase(fixture('reading_sensor_fault.json'))).filter(([, value]) => value !== null),
+    );
+    const parsed = readingSchema.parse(stored);
+    expect(parsed.t_in).toBeNull();
+    expect(parsed.eta_safe_min).toBeNull();
+    expect(parsed.dist).toBeNull();
+  });
+
   it('accepts the event the firmware serializes', () => {
     const parsed = thermoEventSchema.parse(storedByFirebase(fixture('event.json')));
     expect(parsed.type).toBe('ACCESS_GRANTED');

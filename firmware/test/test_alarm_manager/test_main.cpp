@@ -107,6 +107,33 @@ void test_silence_lasts_configured_time() {
   TEST_ASSERT_FALSE(alarms.silenced(301000));
 }
 
+void test_temp_high_clears_only_below_hysteresis_band() {
+  RecordingSink sink;
+  AlarmManager alarms(temperature, alarm, sink);
+  alarms.update(closedLidAt(5.0f), 0);
+  TEST_ASSERT_EQUAL(AlarmReason::TempHigh, alarms.update(closedLidAt(8.06f), 1000));
+  TEST_ASSERT_EQUAL(AlarmReason::TempHigh, alarms.update(closedLidAt(7.94f), 2000));
+  TEST_ASSERT_EQUAL(AlarmReason::TempHigh, alarms.update(closedLidAt(7.6f), 3000));
+  TEST_ASSERT_EQUAL(AlarmReason::Ok, alarms.update(closedLidAt(7.5f), 4000));
+}
+
+void test_temp_low_clears_only_above_hysteresis_band() {
+  RecordingSink sink;
+  AlarmManager alarms(temperature, alarm, sink);
+  TEST_ASSERT_EQUAL(AlarmReason::TempLow, alarms.update(closedLidAt(1.94f), 0));
+  TEST_ASSERT_EQUAL(AlarmReason::TempLow, alarms.update(closedLidAt(2.3f), 1000));
+  TEST_ASSERT_EQUAL(AlarmReason::Ok, alarms.update(closedLidAt(2.5f), 2000));
+}
+
+void test_boundary_jitter_does_not_flap_notifications() {
+  RecordingSink sink;
+  AlarmManager alarms(temperature, alarm, sink);
+  alarms.update(closedLidAt(5.0f), 0);
+  for (uint32_t i = 1; i <= 40; ++i) alarms.update(closedLidAt(i % 2 == 0 ? 8.06f : 7.94f), i * 1000);
+  TEST_ASSERT_EQUAL(1, sink.count(EventType::AlarmRaised));
+  TEST_ASSERT_EQUAL(0, sink.count(EventType::AlarmCleared));
+}
+
 void test_safe_range_reached_is_published_once() {
   RecordingSink sink;
   AlarmManager alarms(temperature, alarm, sink);
@@ -129,6 +156,9 @@ int main() {
   RUN_TEST(test_short_glitch_is_not_notified);
   RUN_TEST(test_cleared_event_carries_previous_reason);
   RUN_TEST(test_silence_lasts_configured_time);
+  RUN_TEST(test_temp_high_clears_only_below_hysteresis_band);
+  RUN_TEST(test_temp_low_clears_only_above_hysteresis_band);
+  RUN_TEST(test_boundary_jitter_does_not_flap_notifications);
   RUN_TEST(test_safe_range_reached_is_published_once);
   return UNITY_END();
 }

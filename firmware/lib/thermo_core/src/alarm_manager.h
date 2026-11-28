@@ -33,6 +33,7 @@ class AlarmManager {
 
  private:
   AlarmReason evaluate(const AlarmInputs& inputs) const;
+  void latchTemperature(const AlarmInputs& inputs);
   void confirmTransition(uint32_t nowMs);
 
   const TemperatureSettings& temperature_;
@@ -44,6 +45,8 @@ class AlarmManager {
   uint32_t candidateSinceMs_ = 0;
   bool reachedSafeRange_ = false;
   bool ambientHot_ = false;
+  bool tempHigh_ = false;
+  bool tempLow_ = false;
   uint32_t preCoolingStartedAtMs_ = 0;
   bool preCooling_ = true;
   bool hasSilence_ = false;

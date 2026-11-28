@@ -17,7 +17,8 @@ Además, el DHT11 no tenía alarmas propias: al acercarle un encendedor y un sec
    El perfil por defecto es `CONTROLLED_ROOM`, que es el que el prototipo puede sostener.
 2. El ventilador usa una histéresis propia en cada perfil: 4–6 °C en uno y 20–22 °C en el otro.
 3. Al cambiar de perfil se reinician el pre-enfriamiento y las estadísticas, porque ambos dependen del rango.
-4. Nueva alarma `AMBIENT_HOT`: se activa si la temperatura exterior pasa de 35 °C y se apaga por debajo de 33 °C. Tiene la prioridad más baja: las alarmas del interior y de la puerta van primero.
+4. Las alarmas `TEMP_HIGH` y `TEMP_LOW` tienen una histéresis de 0,5 °C: se activan al cruzar el límite y se apagan solo al volver 0,5 °C dentro del rango. La sonda mide en pasos de 0,0625 °C, y sin esta banda la alarma se prendería y apagaría en el borde, enviando un aviso cada vez.
+5. Nueva alarma `AMBIENT_HOT`: se activa si la temperatura exterior pasa de 35 °C y se apaga por debajo de 33 °C. Tiene la prioridad más baja: las alarmas del interior y de la puerta van primero.
 
 ## Consecuencias
 

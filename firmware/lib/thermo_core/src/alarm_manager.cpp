@@ -9,11 +9,26 @@ AlarmReason AlarmManager::evaluate(const AlarmInputs& inputs) const {
   if (inputs.openedWithoutPermission) return AlarmReason::DoorForced;
   if (inputs.lidOpen && inputs.lidOpenForMs > settings_.doorOpenMaxMs) return AlarmReason::DoorOpenTooLong;
   if (inputs.insideSensorFault) return AlarmReason::SensorFault;
-  if (!inputs.insideC) return ambientHot_ ? AlarmReason::AmbientHot : AlarmReason::Ok;
-  if (*inputs.insideC > temperature_.safeMaxC && !preCooling_) return AlarmReason::TempHigh;
-  if (*inputs.insideC < temperature_.safeMinC) return AlarmReason::TempLow;
+  if (tempHigh_) return AlarmReason::TempHigh;
+  if (tempLow_) return AlarmReason::TempLow;
   if (ambientHot_) return AlarmReason::AmbientHot;
   return AlarmReason::Ok;
+}
+
+void AlarmManager::latchTemperature(const AlarmInputs& inputs) {
+  if (inputs.insideSensorFault || !inputs.insideC) return;
+  const float celsius = *inputs.insideC;
+  const float margin = settings_.temperatureHysteresisC;
+  if (celsius > temperature_.safeMaxC && !preCooling_) {
+    tempHigh_ = true;
+  } else if (celsius <= temperature_.safeMaxC - margin) {
+    tempHigh_ = false;
+  }
+  if (celsius < temperature_.safeMinC) {
+    tempLow_ = true;
+  } else if (celsius >= temperature_.safeMinC + margin) {
+    tempLow_ = false;
+  }
 }
 
 AlarmReason AlarmManager::update(const AlarmInputs& inputs, uint32_t nowMs) {
@@ -28,6 +43,7 @@ AlarmReason AlarmManager::update(const AlarmInputs& inputs, uint32_t nowMs) {
     if (*inputs.ambientC > settings_.ambientHotC) ambientHot_ = true;
     if (*inputs.ambientC < settings_.ambientHotClearC) ambientHot_ = false;
   }
+  latchTemperature(inputs);
   reason_ = evaluate(inputs);
   confirmTransition(nowMs);
   return reason_;
@@ -51,6 +67,8 @@ void AlarmManager::confirmTransition(uint32_t nowMs) {
 void AlarmManager::restartPreCooling(uint32_t nowMs) {
   reachedSafeRange_ = false;
   preCooling_ = true;
+  tempHigh_ = false;
+  tempLow_ = false;
   preCoolingStartedAtMs_ = nowMs;
 }
 

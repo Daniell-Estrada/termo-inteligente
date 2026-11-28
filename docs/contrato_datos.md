@@ -87,7 +87,7 @@ Ejemplo (generado por las pruebas del firmware):
 | `DOOR_CLOSED` | vacío | Tapa cerrada |
 | `LOCKED` | vacío | La cerradura volvió a bloquearse |
 | `ALARM_RAISED` | código de `alarm_reason` | La alarma se mantuvo 3 s |
-| `ALARM_CLEARED` | código de la alarma que terminó | Volvió a la normalidad |
+| `ALARM_CLEARED` | código de la alarma que terminó | Volvió a la normalidad. Las alarmas de temperatura interior tienen histéresis de 0,5 °C: con el perfil 15–25 °C, `TEMP_HIGH` se apaga en 24,5 °C y `TEMP_LOW` en 15,5 °C |
 | `SAFE_RANGE_REACHED` | vacío | Primera vez que entra al rango tras encender o tras cambiar de perfil |
 | `PROFILE_CHANGED` | `<perfil> <origen>`, por ejemplo `COLD_CHAIN Telegram` | Se cambió el perfil de temperatura |
 | `CAPACITY_HIGH` | porcentaje, por ejemplo `92%` | Ocupación ≥ 90 % |

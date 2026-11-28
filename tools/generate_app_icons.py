@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from pathlib import Path
 
@@ -13,28 +12,10 @@ SUPERSAMPLE = 8
 WHITE = (255, 255, 255, 255)
 NAVY = (11, 18, 32, 255)
 ICE = (92, 200, 255, 255)
+PILL_WHITE = (240, 246, 255, 255)
+ADAPTIVE_SAFE_SCALE = 0.85
 
 Painter = Callable[[ImageDraw.ImageDraw, float], None]
-
-
-def snowflake(
-    draw: ImageDraw.ImageDraw, cx: float, cy: float, radius: float, width: float, color
-) -> None:
-    for arm in range(6):
-        angle = arm * math.pi / 3 - math.pi / 2
-        end = (cx + radius * math.cos(angle), cy + radius * math.sin(angle))
-        draw.line([(cx, cy), end], fill=color, width=round(width))
-        branch_root = (
-            cx + radius * 0.58 * math.cos(angle),
-            cy + radius * 0.58 * math.sin(angle),
-        )
-        for side in (-0.75, 0.75):
-            branch_end = (
-                branch_root[0] + radius * 0.32 * math.cos(angle + side),
-                branch_root[1] + radius * 0.32 * math.sin(angle + side),
-            )
-            draw.line([branch_root, branch_end], fill=color, width=round(width))
-    draw.ellipse([cx - width, cy - width, cx + width, cy + width], fill=color)
 
 
 def status_icon(draw: ImageDraw.ImageDraw, unit: float) -> None:
@@ -125,27 +106,41 @@ def write_tab_icons() -> None:
             render(painter, 24 * scale).save(TAB_DIR / f"{name}{suffix}.png")
 
 
-def write_app_icon(path: Path, size: int, background) -> None:
-    big = size * 2
-    image = Image.new("RGBA", (big, big), background)
-    draw = ImageDraw.Draw(image)
-    if background[3] > 0:
-        draw.ellipse(
-            [big * 0.17, big * 0.17, big * 0.83, big * 0.83],
-            outline=ICE,
-            width=round(big * 0.018),
-        )
-    snowflake(draw, big / 2, big / 2, big * 0.26, big * 0.035, WHITE)
-    image.resize((size, size), Image.Resampling.LANCZOS).save(path)
+def capsule(size: int, scale: float) -> Image.Image:
+    big = size * SUPERSAMPLE
+    width, height = round(big * 0.62 * scale), round(big * 0.26 * scale)
+    left, top = (big - width) // 2, (big - height) // 2
+    box = [left, top, left + width, top + height]
+    whole = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    ImageDraw.Draw(whole).rounded_rectangle(box, radius=height // 2, fill=PILL_WHITE)
+    cold = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+    ImageDraw.Draw(cold).rounded_rectangle(box, radius=height // 2, fill=ICE)
+    right_half = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(right_half).rectangle([big // 2, 0, big, big], fill=255)
+    whole.paste(
+        cold, (0, 0), Image.composite(cold.getchannel("A"), right_half, right_half)
+    )
+    return whole.rotate(45, resample=Image.Resampling.BICUBIC).resize(
+        (size, size), Image.Resampling.LANCZOS
+    )
+
+
+def write_icon(path: Path, size: int, background, scale: float) -> None:
+    image = Image.new("RGBA", (size, size), background)
+    image.alpha_composite(capsule(size, scale))
+    image.save(path)
 
 
 def main() -> None:
     write_tab_icons()
-    write_app_icon(ASSETS / "icon.png", 1024, NAVY)
-    write_app_icon(ASSETS / "android-icon-foreground.png", 512, (0, 0, 0, 0))
+    transparent = (0, 0, 0, 0)
+    write_icon(ASSETS / "icon.png", 1024, NAVY, 1.0)
+    write_icon(
+        ASSETS / "android-icon-foreground.png", 512, transparent, ADAPTIVE_SAFE_SCALE
+    )
     Image.new("RGBA", (512, 512), NAVY).save(ASSETS / "android-icon-background.png")
-    write_app_icon(ASSETS / "splash-icon.png", 512, (0, 0, 0, 0))
-    write_app_icon(ASSETS / "favicon.png", 96, NAVY)
+    write_icon(ASSETS / "splash-icon.png", 512, transparent, 1.0)
+    write_icon(ASSETS / "favicon.png", 96, NAVY, 1.0)
 
 
 if __name__ == "__main__":

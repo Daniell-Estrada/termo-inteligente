@@ -61,6 +61,18 @@ export class FirebaseThermoRepository implements ThermoRepository {
     });
   }
 
+  private whileSignedIn(subscribe: () => Unsubscribe): Unsubscribe {
+    let active: Unsubscribe | null = null;
+    const stopAuth = onAuthStateChanged(this.auth, (user) => {
+      active?.();
+      active = user ? subscribe() : null;
+    });
+    return () => {
+      stopAuth();
+      active?.();
+    };
+  }
+
   async signIn(email: string, password: string): Promise<void> {
     await signInWithEmailAndPassword(this.auth, email, password);
   }
@@ -70,20 +82,26 @@ export class FirebaseThermoRepository implements ThermoRepository {
   }
 
   watchCurrent(listener: (reading: Reading | null) => void): Unsubscribe {
-    return onValue(ref(this.database, PATHS.current), (snapshot) => {
-      const parsed = readingSchema.safeParse(snapshot.val());
-      listener(parsed.success ? parsed.data : null);
-    });
+    return this.whileSignedIn(() =>
+      onValue(ref(this.database, PATHS.current), (snapshot) => {
+        const parsed = readingSchema.safeParse(snapshot.val());
+        listener(parsed.success ? parsed.data : null);
+      }),
+    );
   }
 
   watchHistory(limit: number, listener: (readings: WithId<Reading>[]) => void): Unsubscribe {
     const latest = query(ref(this.database, PATHS.history), orderByKey(), limitToLast(limit));
-    return onValue(latest, (snapshot) => listener(parseCollection(readingSchema, snapshot.val())));
+    return this.whileSignedIn(() =>
+      onValue(latest, (snapshot) => listener(parseCollection(readingSchema, snapshot.val()))),
+    );
   }
 
   watchEvents(limit: number, listener: (events: WithId<ThermoEvent>[]) => void): Unsubscribe {
     const latest = query(ref(this.database, PATHS.events), orderByKey(), limitToLast(limit));
-    return onValue(latest, (snapshot) => listener(parseCollection(thermoEventSchema, snapshot.val())));
+    return this.whileSignedIn(() =>
+      onValue(latest, (snapshot) => listener(parseCollection(thermoEventSchema, snapshot.val()))),
+    );
   }
 
   async sendCommand(type: CommandType): Promise<void> {

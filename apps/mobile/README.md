@@ -1,6 +1,6 @@
 # App móvil del termo inteligente
 
-Expo SDK 58 con React Native y TypeScript. Muestra el estado del termo en vivo, la gráfica de temperatura, los eventos, y permite abrir la cerradura, silenciar el buzzer y cambiar el perfil de temperatura.
+Expo SDK 58 con React Native y TypeScript, compilada como APK nativo. Muestra el estado del termo en vivo, la gráfica de temperatura y los eventos. Desde la pestaña Control se abre o bloquea la cerradura, se silencia el buzzer, se maneja el ventilador, se crean y activan perfiles de temperatura y se ejecutan las acciones de mantenimiento.
 
 ## Cómo correrla
 

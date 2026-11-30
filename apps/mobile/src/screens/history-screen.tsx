@@ -67,7 +67,7 @@ export function HistoryScreen() {
         <Stat label={h.min} value={es.formatCelsius(span?.min ?? null)} />
         <Stat label={h.max} value={es.formatCelsius(span?.max ?? null)} />
         <Stat label={h.mean} value={es.formatCelsius(span?.mean ?? null)} />
-        <Stat label={h.inRange} value={inRange === null ? '--' : `${inRange.toFixed(1)} %`} />
+        <Stat label={h.inRange} value={inRange === null ? es.NO_VALUE : `${inRange.toFixed(1)} %`} />
         <Stat label={h.lost} value={String(missingSequenceCount(readings))} />
       </Card>
     </Screen>

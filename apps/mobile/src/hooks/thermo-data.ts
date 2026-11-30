@@ -8,7 +8,7 @@ import {
 } from '@thermo/contract';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { Session } from '@/services/thermo-repository';
+import type { RepositoryProblem, Session } from '@/services/thermo-repository';
 
 import { useRepository } from './repository-context';
 
@@ -62,6 +62,13 @@ export function useHistory(windowMs: number): HistoryWindow {
     [loaded, windowMs, startMs],
   );
   return { readings: visible, startMs, endMs: now };
+}
+
+export function useRepositoryProblem(): RepositoryProblem | null {
+  const repository = useRepository();
+  const [problem, setProblem] = useState<RepositoryProblem | null>(null);
+  useEffect(() => repository.watchProblem(setProblem), [repository]);
+  return problem;
 }
 
 export function useProfiles(): { custom: WithId<ProfileDefinition>[]; options: ProfileOption[] } {

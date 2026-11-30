@@ -82,6 +82,11 @@ export class DemoThermoRepository implements ThermoRepository {
     return () => undefined;
   }
 
+  watchProblem(listener: (problem: null) => void): Unsubscribe {
+    listener(null);
+    return () => undefined;
+  }
+
   async signIn(): Promise<void> {}
 
   async signOut(): Promise<void> {}

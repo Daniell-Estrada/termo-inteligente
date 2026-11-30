@@ -61,8 +61,14 @@ export function TemperatureGauge({ reading, status }: { reading: Reading | null;
       <View style={styles.center} pointerEvents="none">
         <Text style={styles.caption}>{es.ui.status.inside}</Text>
         <View style={styles.valueRow}>
-          <Text style={[styles.value, { color: palette.text }]}>{value === null ? '--' : value.toFixed(1)}</Text>
-          <Text style={styles.unit}>°C</Text>
+          {value === null ? (
+            <Text style={styles.noValue}>{es.NO_VALUE}</Text>
+          ) : (
+            <>
+              <Text style={[styles.value, { color: palette.text }]}>{value.toFixed(1)}</Text>
+              <Text style={styles.unit}>°C</Text>
+            </>
+          )}
         </View>
       </View>
       {profile ? <Text style={styles.profile}>{`${profile.name} · ${es.formatRange(profile.min, profile.max)}`}</Text> : null}
@@ -71,6 +77,7 @@ export function TemperatureGauge({ reading, status }: { reading: Reading | null;
 }
 
 const styles = StyleSheet.create({
+  noValue: { ...typography.heading, color: palette.textMuted, paddingVertical: space.lg },
   wrapper: { width: SIZE, height: SIZE, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
   center: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', gap: space.xs },
   valueRow: { flexDirection: 'row', alignItems: 'flex-start' },

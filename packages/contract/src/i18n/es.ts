@@ -1,6 +1,8 @@
 import type { AlarmReason, CommandType, EventType, FanMode, Profile, ThermoEvent } from '../schema';
 import type { ProfileDraftError, ThermoStatus } from '../logic';
 
+export const NO_VALUE = 'Sin dato';
+
 export const alarmLabels: Record<AlarmReason, string> = {
   OK: 'Sin alarmas',
   SENSOR_FAULT: 'Falla de la sonda interior',
@@ -216,6 +218,8 @@ export const ui = {
     on: 'Encendido',
     off: 'Apagado',
     noData: 'Sin datos',
+    problemPermission: 'Su usuario no tiene permiso para leer el termo. Pida al administrador que lo agregue.',
+    problemDisconnected: 'Sin conexión a internet. Los datos pueden estar desactualizados.',
     stable: 'Estable',
     leavesRangeIn: (minutes: number) => `Sale de rango en ~${formatDuration(minutes)}`,
     entersRangeIn: (minutes: number) => `Entra al rango en ~${formatDuration(minutes)}`,
@@ -317,11 +321,11 @@ export function formatTimeAgo(elapsedMs: number): string {
 }
 
 export function formatCelsius(value: number | null, decimals = 1): string {
-  return value === null ? '--' : `${value.toFixed(decimals)} °C`;
+  return value === null ? NO_VALUE : `${value.toFixed(decimals)} °C`;
 }
 
 export function formatPercent(value: number | null): string {
-  return value === null ? '--' : `${value} %`;
+  return value === null ? NO_VALUE : `${value} %`;
 }
 
 export function formatRange(min: number, max: number): string {

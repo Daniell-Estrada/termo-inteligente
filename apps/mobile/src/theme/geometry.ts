@@ -26,6 +26,15 @@ export function linePath(points: readonly Point[]): string {
     .join(' ');
 }
 
+export function isolatedPoints(points: readonly Point[]): Point[] {
+  return points.filter((point, index) => {
+    const next = points[index + 1];
+    const startsHere = index === 0 || point.startsSegment === true;
+    const endsHere = next === undefined || next.startsSegment === true;
+    return startsHere && endsHere;
+  });
+}
+
 export function polylineLength(points: readonly Point[]): number {
   let length = 0;
   for (let index = 1; index < points.length; index += 1) {

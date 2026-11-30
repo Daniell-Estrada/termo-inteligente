@@ -16,9 +16,12 @@ export interface Session {
 
 export type RepositoryMode = 'demo' | 'firebase';
 
+export type RepositoryProblem = 'permission' | 'disconnected';
+
 export interface ThermoRepository {
   readonly mode: RepositoryMode;
   watchSession(listener: (session: Session | null) => void): Unsubscribe;
+  watchProblem(listener: (problem: RepositoryProblem | null) => void): Unsubscribe;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   watchCurrent(listener: (reading: Reading | null) => void): Unsubscribe;

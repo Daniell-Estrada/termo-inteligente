@@ -1,6 +1,16 @@
-import { arcPath, clamp01, linearScale, linePath, polar, polylineLength } from '@/theme/geometry';
+import { arcPath, clamp01, isolatedPoints, linearScale, linePath, polar, polylineLength } from '@/theme/geometry';
 
 describe('geometry', () => {
+  it('finds readings with no neighbours to draw as dots', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0, startsSegment: true },
+      { x: 11, y: 1 },
+      { x: 30, y: 2, startsSegment: true },
+    ];
+    expect(isolatedPoints(points).map((point) => point.x)).toEqual([0, 30]);
+  });
+
   it('places zero degrees at the top of the circle', () => {
     const point = polar({ x: 50, y: 50 }, 10, 0);
     expect(point.x).toBeCloseTo(50);

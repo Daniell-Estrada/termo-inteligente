@@ -13,6 +13,7 @@ function fakeRepository(initial: WithId<ThermoEvent>[] = [], emitOnSubscribe = f
   const repository: ThermoRepository = {
     mode: 'demo',
     watchSession: () => () => undefined,
+    watchProblem: () => () => undefined,
     signIn: async () => undefined,
     signOut: async () => undefined,
     watchCurrent: () => () => undefined,

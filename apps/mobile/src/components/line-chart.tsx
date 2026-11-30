@@ -4,7 +4,7 @@ import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
-import { linearScale, linePath, polylineLength, type Point } from '@/theme/geometry';
+import { isolatedPoints, linearScale, linePath, polylineLength, type Point } from '@/theme/geometry';
 import { palette, space, typography } from '@/theme/tokens';
 
 const HEIGHT = 200;
@@ -57,6 +57,7 @@ export function LineChart({ readings, startMs, endMs, animationKey }: LineChartP
     return {
       points,
       path: linePath(points),
+      isolated: isolatedPoints(points.slice(0, -1)),
       length: polylineLength(points),
       bandTop: y(last.safe_max),
       bandBottom: y(last.safe_min),
@@ -111,6 +112,9 @@ export function LineChart({ readings, startMs, endMs, animationKey }: LineChartP
             animatedProps={pathProps}
             fill="none"
           />
+          {chart.isolated.map((point) => (
+            <Circle key={`${point.x}-${point.y}`} cx={point.x} cy={point.y} r={2.5} fill={palette.ice} />
+          ))}
           <Circle cx={lastPoint.x} cy={lastPoint.y} r={6} fill={palette.iceSoft} />
           <Circle cx={lastPoint.x} cy={lastPoint.y} r={3.5} fill={palette.ice} />
         </Svg>

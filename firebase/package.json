@@ -1,0 +1,16 @@
+{
+  "name": "@thermo/firebase",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --project demo-thermo --only database \"vitest run\"",
+    "deploy:rules": "firebase deploy --only database"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.4.0",
+    "firebase-tools": "15.37.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,4 +1,0 @@
-CheckBufferOverrun::analyseWholeProgram
-CheckClass::checkCtuOneDefinitionRule
-CheckNullPointer::analyseWholeProgram
-CheckUninitVar::analyseWholeProgram
